@@ -1,0 +1,21 @@
+{
+  "name": "信大校园 · 南京信息工程大学",
+  "short_name": "信大校园",
+  "description": "南信大校园地图、官网通知、课表与校园生活入口。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eff5ff",
+  "theme_color": "#eff5ff",
+  "icons": [
+    {
+      "src": "/icon192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icon512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

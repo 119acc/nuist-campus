@@ -1,0 +1,218 @@
+// 南信大官方入口与公开通知数据源。
+// 所有地址均为学校公开发布的网站；应用只做聚合展示与跳转，不代替官方系统。
+export const OFFICIAL = {
+  map: "https://map.nuist.edu.cn/",
+  bulletin: "https://bulletin.nuist.edu.cn/",
+  jwxt: "https://jwxt.nuist.edu.cn/",
+  portal: "https://i.nuist.edu.cn/",
+  calendar:
+    "https://i.nuist.edu.cn/qljfwapp/sys/lwSchoolCalendar/schoolYearCalendar.do",
+  library: "https://lib.nuist.edu.cn/",
+  mail: "https://mail.nuist.edu.cn/",
+  vpn: "https://client.vpn.nuist.edu.cn/enlink/sso/login",
+  jobs: "https://nuist.91job.org.cn/",
+};
+
+export const CAMPUS_LINKS = [
+  { id: "map", label: "校园地图", sub: "3D 校园 GIS", url: OFFICIAL.map, icon: "map", tone: "map" },
+  { id: "school", label: "教务系统", sub: "选课 · 成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
+  { id: "portal", label: "融合门户", sub: "办事大厅", url: OFFICIAL.portal, icon: "portal", tone: "portal" },
+  { id: "calendar", label: "校历", sub: "教学周 · 假期", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
+  { id: "library", label: "图书馆", sub: "馆藏 · 借阅", url: OFFICIAL.library, icon: "library", tone: "library" },
+  { id: "mail", label: "校园邮箱", sub: "学生邮箱", url: OFFICIAL.mail, icon: "mail", tone: "mail" },
+  { id: "bulletin", label: "通知公告", sub: "官网信息", url: OFFICIAL.bulletin, icon: "notice", tone: "notice" },
+  { id: "vpn", label: "VPN", sub: "校外访问", url: OFFICIAL.vpn, icon: "vpn", tone: "vpn" },
+  { id: "jobs", label: "就业网", sub: "招聘 · 实习", url: OFFICIAL.jobs, icon: "jobs", tone: "jobs" },
+];
+
+export const NOTICE_CATEGORIES = [
+  {
+    id: "student",
+    label: "学生关注",
+    paths: ["jxks.htm", "dzsw.htm", "xyhd.htm", "zsjy.htm"],
+  },
+  { id: "all", label: "全部", paths: [""] },
+  { id: "jxks", label: "教学考试", paths: ["jxks.htm"] },
+  { id: "dzsw", label: "党政事务", paths: ["dzsw.htm"] },
+  { id: "xyhd", label: "校园活动", paths: ["xyhd.htm"] },
+  { id: "cxcy", label: "创新创业", paths: ["cxcy.htm"] },
+  { id: "zsjy", label: "招生就业", paths: ["zsjy.htm"] },
+  { id: "qt", label: "其他", paths: ["qt.htm"] },
+];
+
+const NAMED = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+function decode(text) {
+  return String(text || "").replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") {
+      const code =
+        e[1] === "x" || e[1] === "X"
+          ? parseInt(e.slice(2), 16)
+          : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return NAMED[e.toLowerCase()] ?? m;
+  });
+}
+
+function clean(html) {
+  return decode(
+    String(html || "")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const IMPORTANT_RULES = [
+  ["假期", /寒假|暑假|放假|节假日|法定假日|元旦|春节|清明|劳动节|端午|中秋|国庆|调休/],
+  ["校历", /校历|开学|报到|注册|教学周/],
+  ["教学", /考试|补考|缓考|四六级|英语四|计算机等级|等级考试|期末|期中|评教|选课|退课|教材|转专业|辅修|推免|毕业论文|毕业设计|学业预警/],
+  ["就业", /招聘|就业|双选|宣讲|实习|岗位/],
+  ["学生", /奖学金|助学金|助学|资助|评优|评奖|医保|体检|心理|宿舍|新生|军训/],
+  ["活动", /活动|比赛|竞赛|讲座|志愿|社团|文化节|运动会/],
+  ["服务", /停水|停电|维修|校车|班车|食堂|图书馆|闭馆|校园网|网络|一卡通|快递/],
+];
+
+export function noticeTag(title, category = "") {
+  const text = String(title || "");
+  if (/纪律|廉洁|警示/.test(text)) return "通知";
+  for (const [tag, pattern] of IMPORTANT_RULES) {
+    if (pattern.test(text)) return tag;
+  }
+  return "";
+}
+
+export function noticeImportant(title, category = "") {
+  const tag = noticeTag(title, category);
+  return ["假期", "校历", "教学"].includes(tag);
+}
+
+function categoryFromPath(path = "") {
+  const category = NOTICE_CATEGORIES.find((c) => c.paths.includes(path));
+  return category && category.id !== "student" && category.id !== "all"
+    ? category.label
+    : "";
+}
+
+/** 解析 bulletin.nuist.edu.cn 的新闻列表 HTML。结构变化时返回空数组，由界面提示用户。 */
+export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
+  const blocks =
+    String(html || "").match(
+      /<li\b[^>]*class="[^"]*\bnews\b[^"]*"[^>]*>[\s\S]*?<\/li>/gi,
+    ) || [];
+  const items = [];
+  const seen = new Set();
+  for (const block of blocks) {
+    const titleBlock =
+      /<span[^>]*class="btt"[^>]*>[\s\S]*?<a\b([^>]*)>([\s\S]*?)<\/a>/i.exec(
+        block,
+      );
+    if (!titleBlock) continue;
+    const attrs = titleBlock[1];
+    const href = /\bhref="([^"]+)"/i.exec(attrs)?.[1];
+    if (!href || /^javascript:/i.test(href)) continue;
+    const attrTitle = /\btitle="([^"]*)"/i.exec(attrs)?.[1];
+    const title = clean(attrTitle || titleBlock[2]);
+    if (!title) continue;
+    let url;
+    try {
+      url = new URL(href, base).href;
+    } catch {
+      continue;
+    }
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const category =
+      clean(
+        /<span[^>]*class="wjj"[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i.exec(
+          block,
+        )?.[1],
+      ).replace(/^\[|\]$/g, "") || categoryFromPath(path);
+    const date =
+      /<span[^>]*class="news_date"[^>]*>[\s\S]*?(\d{4}-\d{2}-\d{2})/i.exec(
+        block,
+      )?.[1] || "";
+    const org = clean(
+      /<span[^>]*class="news_org"[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i.exec(
+        block,
+      )?.[1],
+    );
+    const tag = noticeTag(title, category);
+    items.push({
+      id: url,
+      title,
+      url,
+      category,
+      date,
+      org,
+      tag,
+      important: noticeImportant(title, category),
+      source: path || "index.htm",
+    });
+  }
+  return items;
+}
+
+function nativeBridge() {
+  return typeof window !== "undefined" ? window.Connect : null;
+}
+
+async function fetchHtml(url) {
+  const bridge = nativeBridge();
+  if (bridge?.fetchText) {
+    const text = bridge.fetchText(url);
+    if (!text) throw Error("官网暂无响应");
+    return text;
+  }
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw Error("HTTP " + response.status);
+  return await response.text();
+}
+
+/** 按栏目读取官网公告。一个栏目失败不影响其他栏目。 */
+export async function fetchNotices(categoryId = "student") {
+  const category =
+    NOTICE_CATEGORIES.find((c) => c.id === categoryId) || NOTICE_CATEGORIES[0];
+  const lists = await Promise.all(
+    category.paths.map(async (path) => {
+      try {
+        const url = new URL(path, OFFICIAL.bulletin).href;
+        const html = await fetchHtml(url);
+        return parseBulletinList(html, OFFICIAL.bulletin, path);
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const merged = lists.flat();
+  if (!merged.length) throw Error("未能读取官网通知，请检查网络或稍后再试");
+  const seen = new Set();
+  return merged
+    .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
+    .sort((a, b) => {
+      if (a.important !== b.important) return a.important ? -1 : 1;
+      return (b.date || "").localeCompare(a.date || "");
+    });
+}
+
+/** 生成「校园快讯」优先使用的摘要条目。 */
+export function pickCampusBrief(items = []) {
+  if (!Array.isArray(items) || !items.length) return null;
+  return (
+    items.find((item) =>
+      /寒假|暑假|放假|节假日|校历|开学|报到|调休/.test(item.title || ""),
+    ) ||
+    items.find((item) => item.important) ||
+    items[0]
+  );
+}

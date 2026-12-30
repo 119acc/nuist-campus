@@ -1,0 +1,94 @@
+# 信大校园 · NUIST Campus
+
+面向南京信息工程大学学生的非官方校园信息与生活工具。项目基于 [`ethanliaa/nuist-connect`](https://github.com/ethanliaa/nuist-connect)（MIT）另起的新项目，保留原项目作为参考，不改动原仓库。
+
+**当前版本：v1.0.0（2026-12-30）**
+
+![信大校园](docs/preview.png)
+
+## 功能
+
+- **课表与教务**
+  - 南信大教务系统一键导入（复用拾光课程表开源 NUIST 适配脚本）
+  - Excel / ICS 课表导入
+  - 按周查看、调课、停课、课程管理与上课提醒
+- **校园页**
+  - **官方校园地图**：App 内嵌打开 `map.nuist.edu.cn` 3D 校园 GIS
+  - **南信大通知**：读取学校信息公告栏，按「学生关注 / 教学考试 / 党政事务 / 校园活动 / 招生就业 / 创新创业 / 其他」分类，支持搜索、标签与缓存
+  - **校园直达**：教务系统、融合门户、校历、图书馆、校园邮箱、VPN、就业网等官方入口
+  - **校园生活 App**：趣智校园、胖乖生活、学习通、7MA 出行等直接启动
+- **快递**
+  - 复制取件短信自动识别取件码、驿站、快递公司、单号
+  - Android 通知监听识别取件通知（可关闭）
+  - 取件码复制、查物流入口、本机取件提醒
+- **本地优先**
+  - 课表、包裹、通知缓存、访问记录保存在本机加密 IndexedDB
+  - 不上传账号密码、不保存教务凭据
+  - 不请求相机权限；已移除万能扫码与全部相关依赖
+
+## 信息架构
+
+底部五个入口：
+
+1. **首页** — 下一节课、校园快讯（优先展示假期等重要通知）、快递摘要、校园直达、最近访问
+2. **课表** — 周课表、课程详情、导入课程
+3. **校园** — 官方校园地图、官网通知流、校园服务、校园生活 App
+4. **快递** — 取件码、包裹状态、查快递、通知设置
+5. **我的** — 外观、提醒设置、校历与教学周、全部校园服务、最近访问、本地数据与隐私
+
+## 官方数据源
+
+| 数据 | 来源 |
+| --- | --- |
+| 校园地图 | <https://map.nuist.edu.cn/> |
+| 信息公告栏 | <https://bulletin.nuist.edu.cn/> |
+| 教务系统 | <https://jwxt.nuist.edu.cn/> |
+| 融合门户 | <https://i.nuist.edu.cn/> |
+| 校历 | <https://i.nuist.edu.cn/qljfwapp/sys/lwSchoolCalendar/schoolYearCalendar.do> |
+| 图书馆 | <https://lib.nuist.edu.cn/> |
+| 校园邮箱 | <https://mail.nuist.edu.cn/> |
+| VPN | <https://client.vpn.nuist.edu.cn/enlink/sso/login> |
+| 就业网 | <https://nuist.91job.org.cn/> |
+
+更完整的调研记录、来源链接和需求分析见 [`docs/NUIST_CAMPUS_RESEARCH.md`](docs/NUIST_CAMPUS_RESEARCH.md)。
+
+## 开发与构建
+
+环境：Windows、Node.js 22+、JDK 21、Android SDK（Platform 36 / Build Tools 36.0.0）。
+
+```powershell
+npm.cmd install
+npm.cmd test
+npm.cmd run build
+```
+
+构建 Android APK（需要设置 `ANDROID_HOME`，并确保 `javac`、`jar` 在 PATH 中）：
+
+```powershell
+$env:ANDROID_HOME = "D:\Android\Sdk"
+npm.cmd run android
+```
+
+产物：`android/NUIST-Campus.apk`（debug 签名，侧载安装）。网页版可用 `npm.cmd run dev` 或直接静态部署 `dist/`。
+
+## 数据与隐私说明
+
+- 校园地图与通知原文在 App 内 WebView 打开，属于学校官方页面；通知列表由主 WebView 通过原生桥读取公开 HTML 后本地解析，不携带任何账号 Cookie。
+- 通知列表使用桌面 UA 读取公告栏标准版页面，缓存 30 分钟；读取失败会保留上次缓存并提示重试。
+- 教务一键导入仅在独立教务窗口内由用户登录并点击「一键导入」触发；App 不读取、不保存统一身份认证账号密码。
+- 校园生活 App 启动通过包名白名单，不传递设备令牌、不自动完成支付或开锁。
+- 本项目为非官方学生工具，与南京信息工程大学及其下属部门无关；学校页面与接口可能调整，以官方发布为准。
+
+## 与上游项目的关系
+
+- 基于 `ethanliaa/nuist-connect` v0.3.1 的 MIT 源码另建新项目，保留原仓库 `D:\AndroidProjects\nuist-connect` 作为参考。
+- 保留并沿用了原项目的课表、快递、校历、教务一键导入等能力。
+- 移除万能扫码、相机权限、`jsqr` 依赖与扫码历史；新增校园页、官网地图、官网通知、校园服务直达。
+- 拾光课程表 NUIST 适配脚本的版权与 MIT 许可见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)；上游项目及第三方依赖许可见 [`LICENSE`](LICENSE)、[`THIRD-PARTY.txt`](THIRD-PARTY.txt)。
+
+## 后续方向
+
+- 空教室查询、成绩/考试、图书馆借阅、宿舍电费等需要统一身份认证数据的功能（可参考 `DuoHuo/nuist-sta-app`，但需单独评估登录与凭据安全）
+- 校园地图常用地点快捷入口
+- 通知关键词订阅与本地提醒
+- 正式发布签名与自动化构建
