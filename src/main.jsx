@@ -4,7 +4,6 @@ import {
   House,
   CalendarDays,
   Compass,
-  Package,
   UserRound,
   X,
   ChevronRight,
@@ -30,7 +29,7 @@ import { reminders, permission, syncNative, alertNow } from "./reminders";
 import { lifeApps, launch } from "./adapters";
 import { CAMPUS_LINKS, fetchNotices } from "./official";
 import { CourseForm, Importer, Term, ParcelForm, TaskForm } from "./forms";
-import { Home, Schedule, Parcels, Profile, Recent, Head } from "./pages";
+import { Home, Schedule, Profile, Recent, Head, ParcelsPanel } from "./pages";
 import Campus from "./CampusPage.jsx";
 import "./style.css";
 
@@ -42,6 +41,7 @@ const titles = {
   move: "单次调课",
   manage: "管理课程",
   parcel: "添加快递",
+  parcels: "快递",
   package: "包裹详情",
   directory: "承运商目录",
   binding: "取件通知",
@@ -160,6 +160,8 @@ function Panel({ ctx, kind, x }) {
           </button>
         </>
       );
+    case "parcels":
+      return <ParcelsPanel ctx={ctx} />;
     case "parcel":
       return <ParcelForm ctx={ctx} p={x} />;
     case "directory":
@@ -416,6 +418,7 @@ function App({ seed }) {
     [page, tab] = useState(0),
     [stack, push] = useState([]),
     [selected, select] = useState(dateKey(new Date())),
+    [themeMode, setThemeMode] = useState("light"),
     [toast, tell] = useState(""),
     [failed, fail] = useState(false);
   let timer = useRef(),
@@ -460,9 +463,7 @@ function App({ seed }) {
     function receive() {
       if (document.hidden) return;
       if (bridge.goParcels()) {
-        push([]);
-        tab(3);
-        window.scrollTo(0, 0);
+        push([{ kind: "parcels" }]);
       }
       if (importing.current) return;
       let incoming = JSON.parse(bridge.parcelEvents());
@@ -502,17 +503,23 @@ function App({ seed }) {
     window.scrollTo(0, 0);
   }
   function log(h) {
-    set((d) => ({
-      ...d,
-      history: [h, ...d.history].slice(0, 80),
-      uses: h.kind
-        ? { ...d.uses, [h.kind]: (d.uses[h.kind] || 0) + 1 }
-        : d.uses,
-    }));
+    set((d) => {
+      const same = (x) =>
+        h.url && x.url
+          ? x.url === h.url
+          : x.kind === h.kind && x.title === h.title;
+      return {
+        ...d,
+        history: [h, ...d.history.filter((x) => !same(x))].slice(0, 80),
+        uses: h.kind
+          ? { ...d.uses, [h.kind]: (d.uses[h.kind] || 0) + 1 }
+          : d.uses,
+      };
+    });
   }
-  function openOfficial(url, title) {
+  function openOfficial(url, title, kind = "link") {
     log({
-      kind: "link",
+      kind,
       id: id(),
       title: title || "校园服务",
       url,
@@ -528,7 +535,7 @@ function App({ seed }) {
       go(2);
       return;
     }
-    openOfficial(item.url, item.label);
+    openOfficial(item.url, item.label, item.id);
   }
   function openLife(key) {
     const app = lifeApps[key];
@@ -551,21 +558,19 @@ function App({ seed }) {
     }));
   }
   function sign(p) {
-    finish(
-      {
-        parcels: data.parcels.map((x) =>
-          x.id === p.id
-            ? {
-                ...p,
-                status: "已签收",
-                remind: 0,
-                log: [{ at: Date.now(), status: "已签收" }, ...(p.log || [])],
-              }
-            : x,
-        ),
-      },
-      "已签收，可在快递详情中修改",
-    );
+    update({
+      parcels: data.parcels.map((x) =>
+        x.id === p.id
+          ? {
+              ...p,
+              status: "已签收",
+              remind: 0,
+              log: [{ at: Date.now(), status: "已签收" }, ...(p.log || [])],
+            }
+          : x,
+      ),
+    });
+    tip("已签收，可在包裹详情中修改");
   }
   async function copy(value) {
     try {
@@ -583,6 +588,7 @@ function App({ seed }) {
     selected,
     select,
     all,
+    themeMode,
     open,
     go,
     update,
@@ -633,18 +639,36 @@ function App({ seed }) {
     last.current = now;
   }, [now]);
   useEffect(() => {
-    let dark = matchMedia("(prefers-color-scheme:dark)");
+    const dark = matchMedia("(prefers-color-scheme:dark)");
+    function systemMode() {
+      try {
+        const nativeMode = window.Connect?.systemTheme?.();
+        if (nativeMode === "dark" || nativeMode === "light") return nativeMode;
+      } catch {}
+      return dark.matches ? "dark" : "light";
+    }
     function apply() {
-      document.documentElement.dataset.mode =
-        data.theme === "auto" ? (dark.matches ? "dark" : "light") : data.theme;
+      const mode = data.theme === "auto" ? systemMode() : data.theme;
+      document.documentElement.dataset.mode = mode;
+      document.documentElement.style.colorScheme = mode;
+      setThemeMode(mode);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", mode === "dark" ? "#101512" : "#f4f0e6");
+      try {
+        window.Connect?.setSystemBars?.(mode === "dark");
+      } catch {}
     }
     apply();
-    if (!dark.addEventListener) {
-      dark.addListener(apply);
-      return () => dark.removeListener(apply);
-    }
-    dark.addEventListener("change", apply);
-    return () => dark.removeEventListener("change", apply);
+    const poll = setInterval(apply, 2000);
+    if (dark.addEventListener) dark.addEventListener("change", apply);
+    else dark.addListener(apply);
+    document.addEventListener("visibilitychange", apply);
+    return () => {
+      clearInterval(poll);
+      if (dark.removeEventListener) dark.removeEventListener("change", apply);
+      else dark.removeListener(apply);
+      document.removeEventListener("visibilitychange", apply);
+    };
   }, [data.theme]);
   useEffect(() => {
     document.body.style.overflow = top ? "hidden" : "";
@@ -671,23 +695,23 @@ function App({ seed }) {
     }
     return () => document.removeEventListener("keydown", key);
   }, [top, page]);
-  let Page = [Home, Schedule, Campus, Parcels, Profile][page];
+  let Page = [Home, Schedule, Campus, Profile][page];
   return (
     <>
       <main inert={!!top} key={page}>
         <Page ctx={ctx} />
       </main>
       <nav inert={!!top}>
-        {[House, CalendarDays, Compass, Package, UserRound].map((Icon, i) => (
+        {[House, CalendarDays, Compass, UserRound].map((Icon, i) => (
           <button
             key={i}
             className={i === page ? "active" : ""}
             onClick={() => go(i)}
           >
             <span>
-              <Icon size={23} strokeWidth={i === page ? 2.5 : 2} />
+              <Icon size={20} strokeWidth={i === page ? 2.4 : 2} />
             </span>
-            {["首页", "课表", "校园", "快递", "我的"][i]}
+            {["首页", "课表", "校园", "我的"][i]}
           </button>
         ))}
       </nav>

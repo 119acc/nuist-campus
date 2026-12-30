@@ -2,6 +2,19 @@
 (function () {
   var panel = document.getElementById('startup');
   var version = /(?:Chrome|Version)\/(\d+)/.exec(navigator.userAgent.replace(/Version\/\S+ /,''));
+  var night = false;
+  try {
+    night = window.Connect && window.Connect.systemTheme && window.Connect.systemTheme() === 'dark';
+  } catch (e) {}
+  if (!night && window.matchMedia) night = matchMedia('(prefers-color-scheme: dark)').matches;
+  if (night) {
+    document.documentElement.dataset.mode = 'dark';
+    panel.style.background = '#18211d';
+    panel.style.borderColor = '#28352f';
+    panel.style.color = '#f1f4ec';
+    document.getElementById('boot-message').style.color = '#9ba9a1';
+    document.getElementById('boot-detail').style.color = '#9ba9a1';
+  }
   var ready = false;
   function fail(code) {
     if (ready && code !== 'UI') return;

@@ -370,6 +370,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String parcelEvents(){return ParcelListener.pending(MainActivity.this,null);}
         @JavascriptInterface public void parcelAck(String ids){ParcelListener.pending(MainActivity.this,ids);}
         @JavascriptInterface public boolean goParcels(){return openParcels.getAndSet(false);}
+        @JavascriptInterface public String systemTheme(){
+            boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+            return night?"dark":"light";
+        }
+        @JavascriptInterface public void setSystemBars(final boolean dark){
+            runOnUiThread(()->{
+                if(container==null)return;
+                container.setBackgroundColor(dark?0xff101512:0xfff4f0e6);
+                int flags=container.getSystemUiVisibility();
+                if(dark) flags&=~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                else flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                container.setSystemUiVisibility(flags);
+            });
+        }
         @JavascriptInterface public boolean openSite(String url,String title){
             try{
                 Uri u=Uri.parse(url==null?"":url);
@@ -615,7 +629,7 @@ public class MainActivity extends Activity {
             });
         }
         boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        container.setBackgroundColor(night?0xff182842:0xffecf3ff);
+        container.setBackgroundColor(night?0xff101512:0xfff4f0e6);
         if(!night)container.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);

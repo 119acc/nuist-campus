@@ -93,7 +93,13 @@ export default function Campus({ ctx }) {
             <h2>南信大校园地图</h2>
           </div>
         </div>
-        <p>教学楼、宿舍、食堂、驿站和地铁站，一张地图找得到。</p>
+        <div className="mapHeroTags">
+          <span>教学楼</span>
+          <span>食堂</span>
+          <span>驿站</span>
+          <span>地铁站</span>
+        </div>
+        <p>教学、住宿、吃饭、取件，一张地图都能找到。</p>
         <button className="primary" onClick={() => ctx.openCampus(mapLink)}>
           <Map size={18} />
           打开校园地图
@@ -204,7 +210,7 @@ export default function Campus({ ctx }) {
       </div>
 
       <Head>校园生活</Head>
-      <div className="card lifeGrid">
+      <div className="lifeGrid">
         {Object.entries(lifeApps).map(([key, app]) => (
           <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
             <LinkIcon kind={app.icon} tone={key} size={24} />

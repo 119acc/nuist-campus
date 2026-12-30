@@ -37,12 +37,51 @@ import {
   Info,
   GraduationCap,
 } from "lucide-react";
-import { campus, md, wd, add, monday, week, until, dateKey } from "./campus";
+import { campus, md, wd, add, day, monday, week, until, dateKey } from "./campus";
 import { NoticeEntry } from "./ParcelTools.jsx";
 import { activeTerm } from "./api-model";
 import { lifeApps, statuses } from "./adapters";
 import { CAMPUS_LINKS } from "./official";
 import { permission } from "./reminders";
+
+const PERIODS = [
+  { n: 1, start: "08:00", end: "08:45" },
+  { n: 2, start: "08:55", end: "09:40" },
+  { n: 3, start: "10:10", end: "10:55" },
+  { n: 4, start: "11:05", end: "11:50" },
+  { n: 5, start: "13:45", end: "14:30" },
+  { n: 6, start: "14:40", end: "15:25" },
+  { n: 7, start: "15:55", end: "16:40" },
+  { n: 8, start: "16:50", end: "17:35" },
+  { n: 9, start: "18:45", end: "19:30" },
+  { n: 10, start: "19:40", end: "20:25" },
+  { n: 11, start: "20:35", end: "21:20" },
+  { n: 12, start: "21:25", end: "22:00" },
+];
+
+function minutes(t) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ""));
+  return m ? +m[1] * 60 + +m[2] : NaN;
+}
+
+function gridSlot(c) {
+  const from = minutes(c.start);
+  const to = minutes(c.end);
+  let start = 0;
+  for (let i = 0; i < PERIODS.length; i++) {
+    if (minutes(PERIODS[i].start) <= from) start = i;
+  }
+  let end = PERIODS.findIndex((p) => minutes(p.end) >= to);
+  if (end < start) end = start;
+  if (end < 0) end = PERIODS.length - 1;
+  return { start: start + 1, span: end - start + 1 };
+}
+
+function courseTone(c) {
+  let h = 0;
+  for (const ch of c.name || "") h = (h * 31 + ch.charCodeAt(0)) % 997;
+  return h % 6;
+}
 
 const linkIcons = {
   map: Map,
@@ -86,7 +125,7 @@ export function Head({ children, action, onClick }) {
 export function Empty({ icon: Icon, title, desc, children }) {
   return (
     <div className="empty">
-      <Icon size={34} />
+      <Icon size={30} />
       <b>{title}</b>
       <small>{desc}</small>
       {children}
@@ -98,7 +137,7 @@ export function CourseRow({ ctx, c }) {
   return (
     <button
       className={
-        "lesson card " + (c.at <= ctx.now && ctx.now < c.until ? "live" : "")
+        "courseRow " + (c.at <= ctx.now && ctx.now < c.until ? "live" : "")
       }
       onClick={() => ctx.open("event", c)}
     >
@@ -114,7 +153,7 @@ export function CourseRow({ ctx, c }) {
             .join(" · ")}
         </small>
       </span>
-      <ChevronRight />
+      <ChevronRight size={17} />
     </button>
   );
 }
@@ -144,15 +183,15 @@ export function Recent({ ctx, expanded = false }) {
             }}
           >
             {link ? (
-              <LinkIcon kind={link.icon} tone={link.tone} size={20} />
+              <LinkIcon kind={link.icon} tone={link.tone} size={19} />
             ) : app ? (
-              <LinkIcon kind={app.icon} tone={h.kind} size={20} />
+              <LinkIcon kind={app.icon} tone={h.kind} size={19} />
             ) : (
               <History size={18} />
             )}
             <span className="grow">{h.title}</span>
             <small>{md(dateKey(new Date(h.at)))}</small>
-            <ChevronRight />
+            <ChevronRight size={15} />
           </button>
         );
       })}
@@ -162,24 +201,28 @@ export function Recent({ ctx, expanded = false }) {
 
 function QuickActions({ ctx }) {
   return (
-    <>
+    <div className="quickGrid">
       {["map", "bulletin", "school", "calendar"].map((id) => {
         const item = CAMPUS_LINKS.find((x) => x.id === id);
         if (!item) return null;
         return (
           <button
             key={id}
-            className="quickItem"
+            className={"quickTile tone-" + id}
             onClick={() =>
               id === "bulletin" ? ctx.go(2) : ctx.openCampus(item)
             }
           >
-            <LinkIcon kind={item.icon} tone={item.tone} size={23} />
-            <span>{item.label}</span>
+            <LinkIcon kind={item.icon} tone={item.tone} size={20} />
+            <span className="grow">
+              <b>{item.label}</b>
+              <small>{item.sub}</small>
+            </span>
+            <ArrowUpRight size={14} />
           </button>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -197,6 +240,14 @@ export function Home({ ctx }) {
     Object.values(data.noticeCache || {})[0]?.items ||
     [];
   const briefs = notices.slice(0, 2);
+  const nextDay =
+    next &&
+    (next.on === today
+      ? "今天"
+      : next.on === add(today, 1)
+        ? "明天"
+        : md(next.on));
+
   return (
     <>
       <header className="homeHeader">
@@ -204,7 +255,7 @@ export function Home({ ctx }) {
           <img src="/icon192.png" alt="" />
         </div>
         <div className="grow">
-          <small>南京信息工程大学</small>
+          <small>NUIST CAMPUS</small>
           <h1>信大校园</h1>
         </div>
         <button
@@ -212,21 +263,24 @@ export function Home({ ctx }) {
           aria-label="提醒中心"
           onClick={() => open("alerts")}
         >
-          <Bell size={21} />
+          <Bell size={20} />
           {(tasks.length > 0 || ctx.due) && <i />}
         </button>
       </header>
 
       <button className="dateBar" onClick={() => open("term")}>
-        <strong>{md(today)}</strong>
-        <span>{wd(today)}</span>
-        <i />
-        <span>{w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}</span>
-        <ChevronDown size={15} />
+        <span className="dateMain">
+          <strong>{md(today)}</strong>
+          <small>{wd(today)}</small>
+        </span>
+        <span className="weekPill">
+          {w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}
+          <ChevronDown size={14} />
+        </span>
       </button>
 
       <button
-        className="hero"
+        className={"nextCard" + (next ? "" : " empty")}
         onClick={() =>
           next
             ? open("event", next)
@@ -235,53 +289,57 @@ export function Home({ ctx }) {
               : open("import")
         }
       >
-        <div className="heroHead">
-          <span className="badge">
+        <div className="nextTop">
+          <span className="nextLabel">
             <BookOpenText size={15} />
             下一节课
           </span>
           {next && (
-            <span className="heroEta">
+            <span className="nextEta">
               {next.at - now < 86400000
                 ? until(next.at - now) + "后"
                 : Math.floor((next.at - now) / 86400000) + " 天后"}
             </span>
           )}
         </div>
-        <strong>
-          {next?.name ||
-            (data.courses.length ? "接下来没有课" : "导入你的课表")}
-        </strong>
-        <p className="subtitle">
-          {next
-            ? [
-                next.on === today
-                  ? "今天"
-                  : next.on === add(today, 1)
-                    ? "明天"
-                    : md(next.on),
-                next.start + "–" + next.end,
-                next.room,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : data.courses.length
-              ? "享受一段自由时间"
-              : "教务一键导入，或导入 Excel / ICS"}
-        </p>
-        <span className="cta">
-          {next ? (
-            <>
-              <Clock3 size={15} />
-              查看课程
-            </>
-          ) : (
-            <>
-              {data.courses.length ? "查看课表" : "导入课表"}
+        {next ? (
+          <>
+            <div className="nextBody">
+              <div className="nextTime">
+                <b>{next.start}</b>
+                <small>{next.end}</small>
+              </div>
+              <div className="nextInfo">
+                <h2>{next.name}</h2>
+                <p>
+                  {[next.room, next.teacher].filter(Boolean).join(" · ") ||
+                    "地点待定"}
+                </p>
+              </div>
+            </div>
+            <div className="nextFoot">
+              <span>
+                {nextDay} · {md(next.on)}
+              </span>
+              <span>
+                查看详情 <ArrowRight size={14} />
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>{data.courses.length ? "接下来没有课" : "把课表装进口袋"}</h2>
+            <p>
+              {data.courses.length
+                ? "查看本周其他时间的课程安排"
+                : "教务系统一键导入，或使用 Excel / ICS"}
+            </p>
+            <span className="nextCta">
+              {data.courses.length ? "打开课表" : "开始导入"}
               <ArrowRight size={15} />
-            </>
-          )}
-        </span>
+            </span>
+          </>
+        )}
       </button>
 
       {(tasks.length > 0 || current) && (
@@ -323,44 +381,51 @@ export function Home({ ctx }) {
       </Head>
       <div className="card briefList">
         {briefs.length ? (
-          briefs.map((item) => (
+          briefs.map((item, i) => (
             <button
               key={item.id}
               className="briefRow"
               onClick={() => ctx.openOfficial(item.url, item.title)}
             >
-              <span className={"briefTag " + (item.tag === "假期" ? "hot" : "")}>
-                {item.tag || item.category || "通知"}
+              <span className="briefIndex">
+                {String(i + 1).padStart(2, "0")}
               </span>
               <span className="grow">
+                <span className="briefMeta">
+                  <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
+                    {item.tag || item.category || "通知"}
+                  </em>
+                  <small>
+                    {item.date}
+                    {item.org ? " · " + item.org : ""}
+                  </small>
+                </span>
                 <b>{item.title}</b>
-                <small>
-                  {item.date}
-                  {item.org ? " · " + item.org : ""}
-                </small>
               </span>
+              <ChevronRight size={16} />
             </button>
           ))
         ) : (
           <button className="briefRow emptyBrief" onClick={() => go(2)}>
-            <span className="briefTag">公告</span>
+            <span className="briefIndex">01</span>
             <span className="grow">
+              <span className="briefMeta">
+                <em className="tag">公告</em>
+                <small>南信大信息公告栏</small>
+              </span>
               <b>查看南信大通知公告</b>
-              <small>放假、教学、考试等官网信息</small>
             </span>
-            <ChevronRight />
+            <ChevronRight size={16} />
           </button>
         )}
       </div>
 
-      <Head>校园入口</Head>
-      <div className="card quickGrid">
-        <QuickActions ctx={ctx} />
-      </div>
+      <Head>常用入口</Head>
+      <QuickActions ctx={ctx} />
 
-      <button className="parcelCard card" onClick={() => go(3)}>
+      <button className="parcelStrip card" onClick={() => open("parcels")}>
         <span className="parcelGlyph">
-          <Package size={22} />
+          <Package size={21} />
         </span>
         <span className="grow">
           <small>快递</small>
@@ -373,7 +438,7 @@ export function Home({ ctx }) {
           </b>
         </span>
         {pending[0]?.code && <em className="codePill">{pending[0].code}</em>}
-        <ChevronRight size={18} />
+        <ChevronRight size={17} />
       </button>
 
       {data.history.length > 0 && (
@@ -386,7 +451,6 @@ export function Home({ ctx }) {
           </div>
         </>
       )}
-      <footer>一个入口，畅享南信大校园生活。</footer>
     </>
   );
 }
@@ -394,19 +458,20 @@ export function Home({ ctx }) {
 export function Schedule({ ctx }) {
   const { open, selected, select, today, term, all, data } = ctx;
   const mondayKey = monday(selected);
-  const w = week(
-    selected,
-    data.term || activeTerm(selected, data.calendar)?.start || term,
-  );
+  const termStart = data.term || activeTerm(selected, data.calendar)?.start || term;
+  const w = week(selected, termStart);
   const maxW = data.term ? 20 : activeTerm(selected, data.calendar)?.weeks || 20;
-  const todayList = all.filter((c) => c.on === selected);
-  const upcoming = all.find((c) => c.on > selected);
+  const weekEvents = all.filter((c) => monday(c.on) === mondayKey);
+  const dayEvents = all.filter((c) => c.on === selected);
+  const todayIndex =
+    today >= mondayKey && today <= add(mondayKey, 6) ? day(today) - 1 : -1;
+
   return (
     <>
       <header>
         <div className="pageTitle">
           <small>
-            {selected.slice(0, 4)} 年 {Number(selected.slice(5, 7))} 月
+            {selected.slice(0, 4)} · {w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}
           </small>
           <h1>课表</h1>
         </div>
@@ -423,37 +488,50 @@ export function Schedule({ ctx }) {
         </button>
       </header>
 
-      <div className="card calendar">
-        <div className="weekNavRow">
+      <div className="card timetableCard">
+        <div className="ttNav">
           <button
-            className="circle subtle"
+            className="ttArrow"
             onClick={() => select(add(selected, -7))}
             aria-label="上一周"
           >
             <ChevronLeft size={18} />
           </button>
-          <button className="weekTitle" onClick={() => open("term")}>
-            <b>{w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}</b>
-            <small>{selected === today ? "本周" : "点击查看校历"}</small>
-            <ChevronDown size={13} />
+          <button className="ttWeek" onClick={() => open("term")}>
+            <span>{w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}</span>
+            <small>
+              {md(mondayKey)} – {md(add(mondayKey, 6))}
+            </small>
           </button>
-          <button
-            className="circle subtle"
-            onClick={() => select(add(selected, 7))}
-            aria-label="下一周"
-          >
-            <ChevronRight size={18} />
-          </button>
+          <div className="ttNavRight">
+            {selected !== today && (
+              <button className="ttToday" onClick={() => select(today)}>
+                今天
+              </button>
+            )}
+            <button
+              className="ttArrow"
+              onClick={() => select(add(selected, 7))}
+              aria-label="下一周"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
         </div>
-        <div className="days">
+
+        <div className="ttDays">
+          <span className="ttDaySpacer" />
           {Array.from("一二三四五六日", (s, i) => {
             const date = add(mondayKey, i);
             return (
               <button
                 key={date}
-                className={
-                  date === selected ? "active" : date === today ? "today" : ""
-                }
+                className={[
+                  date === today ? "today" : "",
+                  date === selected ? "selected" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 onClick={() => select(date)}
               >
                 <small>{s}</small>
@@ -463,6 +541,58 @@ export function Schedule({ ctx }) {
             );
           })}
         </div>
+
+        {data.courses.length === 0 ? (
+          <div className="ttEmpty">
+            <CalendarDays size={28} />
+            <b>还没有课表</b>
+            <small>从教务系统一键导入，或使用 Excel / ICS</small>
+            <button className="primary" onClick={() => open("import")}>
+              <FileUp size={16} />
+              导入课表
+            </button>
+          </div>
+        ) : (
+          <div className="ttBody">
+            <div className="ttAxis" aria-hidden="true">
+              {PERIODS.map((p) => (
+                <span key={p.n}>
+                  <b>{p.n}</b>
+                  <small>{p.start}</small>
+                </span>
+              ))}
+            </div>
+            <div className="ttGrid">
+              {todayIndex >= 0 && (
+                <i
+                  className="ttTodayCol"
+                  style={{
+                    left: `${(todayIndex / 7) * 100}%`,
+                    width: `${100 / 7}%`,
+                  }}
+                />
+              )}
+              {weekEvents.map((c) => {
+                const pos = gridSlot(c);
+                return (
+                  <button
+                    key={c.id + c.on}
+                    className={"ttCourse t" + courseTone(c)}
+                    style={{
+                      gridColumn: `${day(c.on)}`,
+                      gridRow: `${pos.start} / span ${pos.span}`,
+                    }}
+                    title={`${c.name} ${c.start}-${c.end} ${c.room || ""}`}
+                    onClick={() => open("event", c)}
+                  >
+                    <b>{c.name}</b>
+                    {c.room && <small>{c.room}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <Head
@@ -471,44 +601,22 @@ export function Schedule({ ctx }) {
       >
         {md(selected)} {wd(selected)}
       </Head>
-      {todayList.map((c) => (
-        <CourseRow ctx={ctx} key={c.id} c={c} />
-      ))}
-      {!todayList.length && (
-        <div className="card">
-          <Empty
-            icon={CalendarDays}
-            title={data.courses.length ? "这天没有课程" : "还没有课程"}
-            desc={
-              data.courses.length
-                ? "可以切换日期查看其他安排"
-                : "教务一键导入，或导入 Excel / ICS"
-            }
-          >
-            <button
-              className="soft"
-              onClick={() =>
-                data.courses.length ? open("course") : open("import")
-              }
-            >
-              {data.courses.length ? "添加课程" : "导入课表"}
-            </button>
-          </Empty>
-        </div>
-      )}
-      {upcoming && !todayList.length && (
-        <>
-          <Head action="跳至当天" onClick={() => select(upcoming.on)}>
-            下次上课 · {md(upcoming.on)}
-          </Head>
-          <CourseRow c={upcoming} ctx={ctx} />
-        </>
-      )}
+      <div className="card courseList">
+        {dayEvents.length ? (
+          dayEvents.map((c) => <CourseRow ctx={ctx} key={c.id + c.on} c={c} />)
+        ) : (
+          <div className="dayEmpty">
+            <CalendarDays size={19} />
+            <span>这一天没有课程安排</span>
+          </div>
+        )}
+      </div>
+
       <button className="line allCourses" onClick={() => open("manage")}>
         <Settings2 size={19} />
         <span className="grow">
           全部课程与调课记录
-          <small>{data.courses.length} 条课程记录</small>
+          <small>{data.courses.length} 条课程 · 本周 {weekEvents.length} 节</small>
         </span>
         <ChevronRight />
       </button>
@@ -516,7 +624,7 @@ export function Schedule({ ctx }) {
   );
 }
 
-export function Parcels({ ctx }) {
+export function ParcelsPanel({ ctx }) {
   const [filter, set] = useState("全部");
   const [q, search] = useState("");
   const counts = Object.fromEntries(
@@ -535,22 +643,15 @@ export function Parcels({ ctx }) {
   );
   return (
     <>
-      <header>
-        <div className="pageTitle">
-          <small>取件码与物流</small>
-          <h1>快递</h1>
-        </div>
-        <button className="chip" onClick={() => ctx.open("directory")}>
+      <div className="parcelTop">
+        <button className="primary grow" onClick={() => ctx.open("parcel")}>
+          <Plus size={17} />
+          添加快递
+        </button>
+        <button className="soft" onClick={() => ctx.open("directory")}>
           查公司
         </button>
-        <button
-          className="circle blue"
-          aria-label="添加快递"
-          onClick={() => ctx.open("parcel")}
-        >
-          <Plus size={20} />
-        </button>
-      </header>
+      </div>
 
       <div className="parcelStats">
         {statuses.map((s) => (
@@ -565,7 +666,7 @@ export function Parcels({ ctx }) {
         ))}
       </div>
 
-      <div className="card">
+      <div className="card parcelNotice">
         <NoticeEntry ctx={ctx} />
       </div>
 
@@ -585,12 +686,8 @@ export function Parcels({ ctx }) {
           <Empty
             icon={Package}
             title="还没有快递"
-            desc="粘贴取件短信自动识别，或手动添加包裹"
-          >
-            <button className="soft" onClick={() => ctx.open("parcel")}>
-              添加快递
-            </button>
-          </Empty>
+            desc="点上方「添加快递」，粘贴取件短信自动识别"
+          />
         </div>
       )}
       {ctx.data.parcels.length > 0 && !shown.length && (
@@ -606,7 +703,7 @@ export function Parcels({ ctx }) {
         <div key={p.id} className="card package">
           <button onClick={() => ctx.open("package", p)}>
             <span className="row packageHead">
-              <Package size={18} />
+              <Package size={17} />
               <b className="grow">{p.carrier || "其他快递"}</b>
               <small className={"statusPill " + p.status}>{p.status}</small>
               <ChevronRight size={16} />
@@ -639,11 +736,17 @@ export function Parcels({ ctx }) {
 export function Profile({ ctx }) {
   const { data, update, open } = ctx;
   const pending = data.parcels.filter((p) => p.status === "待取件").length;
+  const activeMode =
+    data.theme === "auto"
+      ? "跟随系统 · " + (ctx.themeMode === "dark" ? "深色" : "浅色")
+      : data.theme === "dark"
+        ? "深色"
+        : "浅色";
   return (
     <>
       <header>
         <div className="pageTitle">
-          <small>设置与数据</small>
+          <small>本地设置</small>
           <h1>我的</h1>
         </div>
       </header>
@@ -653,7 +756,7 @@ export function Profile({ ctx }) {
         <div className="grow">
           <h2>信大校园</h2>
           <small>NUIST Campus · v1.0.0</small>
-          <span className="pill">本地优先 · 非官方</span>
+          <span className="pill">非官方 · 本地优先</span>
         </div>
       </div>
 
@@ -662,7 +765,7 @@ export function Profile({ ctx }) {
           <b>{data.courses.length}</b>
           <small>课程</small>
         </button>
-        <button className="statCard" onClick={() => ctx.go(3)}>
+        <button className="statCard" onClick={() => open("parcels")}>
           <b>{pending}</b>
           <small>待取快递</small>
         </button>
@@ -674,7 +777,10 @@ export function Profile({ ctx }) {
 
       <Head>偏好设置</Head>
       <div className="card settings">
-        <b>外观</b>
+        <div className="settingHead">
+          <b>外观</b>
+          <small>{activeMode}</small>
+        </div>
         <div className="seg">
           {[
             ["auto", "系统", Monitor],
@@ -686,7 +792,7 @@ export function Profile({ ctx }) {
               className={data.theme === k ? "active" : ""}
               onClick={() => update({ theme: k })}
             >
-              <Icon size={16} />
+              <Icon size={15} />
               {n}
             </button>
           ))}
@@ -710,7 +816,7 @@ export function Profile({ ctx }) {
         </label>
       </div>
 
-      <Head>更多</Head>
+      <Head>功能与数据</Head>
       <div className="card">
         {[
           ["alerts", "提醒中心", Bell],
@@ -727,7 +833,7 @@ export function Profile({ ctx }) {
           </button>
         ))}
       </div>
-      <footer>一个入口，畅享南信大校园生活。 · v1.0.0</footer>
+      <footer>信大校园 · 非官方学生工具</footer>
     </>
   );
 }
