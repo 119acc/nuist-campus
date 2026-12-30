@@ -34,7 +34,7 @@
 2. **课表** — 周课表、课程详情、导入课程
 3. **校园** — 官方校园地图、官网通知流、校园服务、校园生活 App
 4. **快递** — 取件码、包裹状态、查快递、通知设置
-5. **我的** — 外观、提醒设置、校历与教学周、全部校园服务、最近访问、本地数据与隐私
+5. **我的** — 外观、提醒设置、提醒中心、校历、取件通知、最近访问、本地数据与隐私、数据来源与关于
 
 ## 官方数据源
 
@@ -62,11 +62,31 @@ npm.cmd test
 npm.cmd run build
 ```
 
-构建 Android APK（需要设置 `ANDROID_HOME`，并确保 `javac`、`jar` 在 PATH 中）：
+### 在 Android Studio 运行（推荐）
+
+1. 修改前端后先执行 `npm.cmd run build`，生成最新的 `dist/`（Gradle 直接把 `dist` 打包为 APK assets）。
+2. 用 Android Studio 打开项目根目录 `D:\AndroidProjects\nuist-campus`，等待 Gradle Sync 完成。
+3. 运行配置选择 `android`，设备选择真机或模拟器，点击 Run 即可直接安装运行。
+
+命令行等价的 Debug 构建：
 
 ```powershell
+$env:JAVA_HOME = "D:\project_need\jdk-21_windows-x64_bin\jdk-21.0.7"
 $env:ANDROID_HOME = "D:\Android\Sdk"
-npm.cmd run android
+.\gradlew.bat :android:assembleDebug
+```
+
+产物：`android/build/outputs/apk/debug/android-debug.apk`（Gradle debug 签名）。
+
+### 手工打包（备用）
+
+如果不想走 Gradle，也可以直接用 SDK 工具打包（需要 PATH 中有 `javac`、`jar`，并设置好 `ANDROID_HOME`）：
+
+```powershell
+$env:JAVA_HOME = "D:\project_need\jdk-21_windows-x64_bin\jdk-21.0.7"
+$env:ANDROID_HOME = "D:\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\build.ps1
 ```
 
 产物：`android/NUIST-Campus.apk`（debug 签名，侧载安装）。网页版可用 `npm.cmd run dev` 或直接静态部署 `dist/`。

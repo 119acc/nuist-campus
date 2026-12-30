@@ -3,6 +3,10 @@ dist/
 .vite/
 coverage/
 android/build-*/
+android/build/
+.gradle/
+build/
+*.iml
 *.apk
 *.aab
 *.idsig

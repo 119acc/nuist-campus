@@ -17,18 +17,40 @@ node serve.mjs
 
 ## Android
 
-环境：JDK 21、Android SDK Platform 36、Build Tools 36.0.0。`JAVA_HOME`、`ANDROID_HOME` 和 PATH 需能找到 `javac`、`jar`、`adb` 及 SDK 工具。打包脚本直接调用 SDK 的编译、对齐与签名工具，不需要 Gradle。
+环境：JDK 17+（推荐 21）、Android SDK Platform 36、Build Tools 36.0.0。项目根目录已包含 Gradle Wrapper 与 `settings.gradle`、`build.gradle`、`android/build.gradle`。
+
+### Android Studio（推荐）
+
+1. 先执行 `npm.cmd run build` 生成最新 `dist/`（Gradle 将 `dist` 直接作为 assets 打包，不需要手动复制）。
+2. 用 Android Studio 打开项目根目录 `D:\AndroidProjects\nuist-campus`，等待 Gradle Sync。
+3. 选择 `android` 运行配置，设备选真机或模拟器，点击 Run。
+
+### 命令行 Gradle
 
 ```powershell
+$env:JAVA_HOME = "D:\project_need\jdk-21_windows-x64_bin\jdk-21.0.7"
 $env:ANDROID_HOME = "D:\Android\Sdk"
-npm.cmd run android
+.\gradlew.bat :android:assembleDebug
+```
+
+产物：`android/build/outputs/apk/debug/android-debug.apk`。
+
+### 手工打包（备用）
+
+需要 PATH 中有 `javac`、`jar`，并设置 `ANDROID_HOME`：
+
+```powershell
+$env:JAVA_HOME = "D:\project_need\jdk-21_windows-x64_bin\jdk-21.0.7"
+$env:ANDROID_HOME = "D:\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\build.ps1
 adb install -r android/NUIST-Campus.apk
 ```
 
 - 包名：`life.nuistcampus.app`
 - 应用名：信大校园
 - 版本：`1.0.0`（versionCode 1）
-- 产物：`android/NUIST-Campus.apk`
+- Gradle 产物：`android/build/outputs/apk/debug/android-debug.apk`；手工产物：`android/NUIST-Campus.apk`
 - 当前为本地调试证书签名，正式发布需要换成独立发布证书并递增版本号。
 
 ## 权限

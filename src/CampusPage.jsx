@@ -38,8 +38,7 @@ export default function Campus({ ctx }) {
       if (request.current === id)
         ctx.cacheNotices(cat, { at: Date.now(), items: list });
     } catch (e) {
-      if (request.current === id)
-        setError(e.message || "读取官网通知失败");
+      if (request.current === id) setError(e.message || "读取官网通知失败");
     } finally {
       if (request.current === id) setLoading(false);
     }
@@ -62,13 +61,19 @@ export default function Campus({ ctx }) {
         .includes(text),
     );
   }, [items, q]);
-  const visible = shown.slice(0, expanded ? 100 : 8);
+  const visible = shown.slice(0, expanded ? shown.length : 8);
   const mapLink = CAMPUS_LINKS.find((item) => item.id === "map");
+  const officialLinks = CAMPUS_LINKS.filter(
+    (item) => !["map", "bulletin"].includes(item.id),
+  );
 
   return (
     <>
       <header>
-        <h1>校园</h1>
+        <div className="pageTitle">
+          <small>官方信息与校园入口</small>
+          <h1>校园</h1>
+        </div>
         <button
           className="chip"
           onClick={() => load()}
@@ -76,16 +81,16 @@ export default function Campus({ ctx }) {
           aria-label="刷新官网通知"
         >
           <RefreshCw size={16} className={loading ? "spin" : ""} />
-          {loading ? "读取中" : "刷新通知"}
+          {loading ? "读取中" : "刷新"}
         </button>
       </header>
 
       <section className="mapHero card">
         <div className="mapHeroTop">
-          <LinkIcon kind="map" tone="map" />
+          <LinkIcon kind="map" tone="map" size={25} />
           <div>
-            <small>官方校园地图</small>
-            <h2>南信大 3D 校园 GIS</h2>
+            <small>官方校园地图 · 3D 校园 GIS</small>
+            <h2>南信大校园地图</h2>
           </div>
         </div>
         <p>教学楼、宿舍、食堂、驿站和地铁站，一张地图找得到。</p>
@@ -161,7 +166,7 @@ export default function Campus({ ctx }) {
               }}
             >
               <span className="noticeMeta">
-                <em className={"tag " + (item.tag ? "hot" : "")}>
+                <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
                   {item.tag || item.category || "通知"}
                 </em>
                 <small>
@@ -176,43 +181,42 @@ export default function Campus({ ctx }) {
         </div>
       )}
       {shown.length > 8 && (
-        <button className="soft expandBtn" onClick={() => setExpanded(!expanded)}>
+        <button
+          className="soft expandBtn"
+          onClick={() => setExpanded(!expanded)}
+        >
           {expanded ? "收起通知" : `展开全部 ${shown.length} 条`}
         </button>
       )}
       <small className="noticeFoot">
-        数据来自南信大信息公告栏，约每 30 分钟自动更新；具体安排以学校官网原文为准。
+        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。
       </small>
 
-      <Head>校园服务</Head>
+      <Head>官方服务</Head>
       <div className="card serviceGrid">
-        {CAMPUS_LINKS.filter((item) => !["map", "bulletin"].includes(item.id)).map(
-          (item) => (
-            <button key={item.id} onClick={() => ctx.openCampus(item)}>
-              <LinkIcon kind={item.icon} tone={item.tone} />
-              {item.label}
-            </button>
-          ),
-        )}
+        {officialLinks.map((item) => (
+          <button key={item.id} onClick={() => ctx.openCampus(item)}>
+            <LinkIcon kind={item.icon} tone={item.tone} size={23} />
+            <span>{item.label}</span>
+            <small>{item.sub}</small>
+          </button>
+        ))}
       </div>
 
-      <Head>校园生活 App</Head>
-      <div className="card">
+      <Head>校园生活</Head>
+      <div className="card lifeGrid">
         {Object.entries(lifeApps).map(([key, app]) => (
-          <button key={key} className="line" onClick={() => ctx.openLife(key)}>
-            <LinkIcon kind={app.icon} tone={key} size={21} />
+          <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
+            <LinkIcon kind={app.icon} tone={key} size={24} />
             <span className="grow">
-              {app.label}
-              <small>
-                {app.name} · {app.description}
-              </small>
+              <b>{app.label}</b>
+              <small>{app.name}</small>
             </span>
-            <ChevronRight />
+            <ChevronRight size={16} />
           </button>
         ))}
       </div>
       <footer>校园地图与通知均来自南信大官方公开页面</footer>
-
     </>
   );
 }

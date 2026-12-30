@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   Plus,
   Copy,
+  Info,
 } from "lucide-react";
 import { Directory } from "./online";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
@@ -27,16 +28,9 @@ import { load, save, erase } from "./store";
 import { id, schedule, termFor, dateKey, md, wd, time, adjust } from "./campus";
 import { reminders, permission, syncNative, alertNow } from "./reminders";
 import { lifeApps, launch } from "./adapters";
-import { CAMPUS_LINKS } from "./official";
+import { CAMPUS_LINKS, fetchNotices } from "./official";
 import { CourseForm, Importer, Term, ParcelForm, TaskForm } from "./forms";
-import {
-  Home,
-  Schedule,
-  Parcels,
-  Profile,
-  Recent,
-  AllServices,
-} from "./pages";
+import { Home, Schedule, Parcels, Profile, Recent, Head } from "./pages";
 import Campus from "./CampusPage.jsx";
 import "./style.css";
 
@@ -51,12 +45,12 @@ const titles = {
   package: "包裹详情",
   directory: "承运商目录",
   binding: "取件通知",
-  services: "全部校园服务",
   history: "最近访问",
   recent: "最近访问",
   alerts: "提醒中心",
   task: "本机提醒",
   privacy: "本地数据与隐私",
+  about: "数据来源与关于",
   confirm: "确认操作",
 };
 
@@ -231,8 +225,6 @@ function Panel({ ctx, kind, x }) {
       );
     case "binding":
       return <NoticeSettings ctx={ctx} />;
-    case "services":
-      return <AllServices ctx={ctx} />;
     case "task":
       return <TaskForm ctx={ctx} kind={x} />;
     case "recent":
@@ -363,6 +355,41 @@ function Panel({ ctx, kind, x }) {
           </button>
         </>
       );
+    case "about":
+      return (
+        <>
+          <div className="card aboutCard">
+            <img src="/icon192.png" alt="" />
+            <div>
+              <h2>信大校园</h2>
+              <small>NUIST Campus · v1.0.0</small>
+            </div>
+          </div>
+          <p>
+            面向南京信息工程大学学生的非官方校园工具。基于 MIT 开源的
+            nuist-connect 另起项目，保留课表、教务导入、快递与提醒能力，并新增官网地图、通知公告与校园直达入口。
+          </p>
+          <Head>学校官方来源</Head>
+          <div className="card">
+            {CAMPUS_LINKS.map((item) => (
+              <button
+                key={item.id}
+                className="line"
+                onClick={() => ctx.openCampus(item)}
+              >
+                <span className="grow">
+                  {item.label}
+                  <small>{item.sub}</small>
+                </span>
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+          <small>
+            学校页面与接口可能调整，具体安排以南京信息工程大学官网发布为准。
+          </small>
+        </>
+      );
     case "confirm":
       return (
         <>
@@ -394,6 +421,26 @@ function App({ seed }) {
   let timer = useRef(),
     last = useRef(Date.now()),
     sheet = useRef();
+  useEffect(() => {
+    const saved = data.noticeCache?.student;
+    if (saved && Date.now() - saved.at < 30 * 60 * 1000) return;
+    let stop = false;
+    fetchNotices("student")
+      .then((items) => {
+        if (stop) return;
+        set((d) => ({
+          ...d,
+          noticeCache: {
+            ...(d.noticeCache || {}),
+            student: { at: Date.now(), items },
+          },
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, []);
   let today = dateKey(new Date(now)),
     term =
       data.term || activeTerm(today, data.calendar)?.start || termFor(today);

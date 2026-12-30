@@ -179,30 +179,37 @@ async function fetchHtml(url) {
   return await response.text();
 }
 
-/** 按栏目读取官网公告。一个栏目失败不影响其他栏目。 */
-export async function fetchNotices(categoryId = "student") {
+const inflight = new Map();
+
+/** 按栏目读取官网公告。一个栏目失败不影响其他栏目；同栏目并发请求复用同一 Promise。 */
+export function fetchNotices(categoryId = "student") {
   const category =
     NOTICE_CATEGORIES.find((c) => c.id === categoryId) || NOTICE_CATEGORIES[0];
-  const lists = await Promise.all(
-    category.paths.map(async (path) => {
-      try {
-        const url = new URL(path, OFFICIAL.bulletin).href;
-        const html = await fetchHtml(url);
-        return parseBulletinList(html, OFFICIAL.bulletin, path);
-      } catch {
-        return [];
-      }
-    }),
-  );
-  const merged = lists.flat();
-  if (!merged.length) throw Error("未能读取官网通知，请检查网络或稍后再试");
-  const seen = new Set();
-  return merged
-    .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
-    .sort((a, b) => {
-      if (a.important !== b.important) return a.important ? -1 : 1;
-      return (b.date || "").localeCompare(a.date || "");
-    });
+  if (inflight.has(category.id)) return inflight.get(category.id);
+  const job = (async () => {
+    const lists = await Promise.all(
+      category.paths.map(async (path) => {
+        try {
+          const url = new URL(path, OFFICIAL.bulletin).href;
+          const html = await fetchHtml(url);
+          return parseBulletinList(html, OFFICIAL.bulletin, path);
+        } catch {
+          return [];
+        }
+      }),
+    );
+    const merged = lists.flat();
+    if (!merged.length) throw Error("未能读取官网通知，请检查网络或稍后再试");
+    const seen = new Set();
+    return merged
+      .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
+      .sort((a, b) => {
+        if (a.important !== b.important) return a.important ? -1 : 1;
+        return (b.date || "").localeCompare(a.date || "");
+      });
+  })().finally(() => inflight.delete(category.id));
+  inflight.set(category.id, job);
+  return job;
 }
 
 /** 生成「校园快讯」优先使用的摘要条目。 */
