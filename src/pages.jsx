@@ -250,9 +250,7 @@ function CalendarCard({ ctx }) {
 }
 
 export function Home({ ctx }) {
-  const { now, today, term, all, classes, data, open, go } = ctx;
-  const w = week(today, term);
-  const maxW = activeTerm(today, data.calendar)?.weeks || 20;
+  const { now, today, classes, data, open, go } = ctx;
   const todayRest = restName(data.calendar, today);
   const next = classes.find((c) => c.at > now);
   const current = classes.find((c) => c.at <= now && now < c.until);
@@ -299,9 +297,9 @@ export function Home({ ctx }) {
           <strong>{md(today)}</strong>
           <small>{wd(today)}</small>
         </span>
-        <span className="weekPill">
-          {w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}
-          <ChevronDown size={14} />
+        <span className="calLink">
+          校历
+          <ChevronRight size={14} />
         </span>
       </button>
 
@@ -966,15 +964,18 @@ export function Profile({ ctx }) {
       <Head>功能与数据</Head>
       <div className="card">
         {[
-          ["alerts", "提醒中心", Bell],
-          ["binding", "取件通知与查物流", Package],
-          ["backup", "备份与导出", Save],
-          ["history", "最近访问", History],
-        ].map(([k, s, Icon]) => (
+          ["alerts", "提醒中心", Bell, "课程、通知与取件提醒"],
+          ["binding", "取件通知设置", Package, "通知监听与物流查询"],
+          ["backup", "备份与导出", Save, "导出 / 恢复 JSON 备份"],
+          ["history", "最近访问", History, "最近打开的官网页面"],
+        ].map(([k, s, Icon, d]) => (
           <button key={k} className="line" onClick={() => open(k)}>
-            <Icon />
-            <span className="grow">{s}</span>
-            <ChevronRight />
+            <Icon size={19} />
+            <span className="grow">
+              {s}
+              {d && <small>{d}</small>}
+            </span>
+            <ChevronRight size={16} />
           </button>
         ))}
       </div>

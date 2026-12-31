@@ -72,10 +72,6 @@ export default function Campus({ ctx }) {
         .includes(text),
     );
   }, [items, q]);
-  const focusCount = useMemo(
-    () => items.filter((item) => noticeFocus(item)).length,
-    [items],
-  );
   const shown = useMemo(
     () => (focusOnly ? matched.filter((item) => noticeFocus(item)) : matched),
     [matched, focusOnly],
@@ -103,24 +99,23 @@ export default function Campus({ ctx }) {
 
       <section className="mapHero card">
         <div className="mapHeroTop">
-          <LinkIcon kind="map" tone="map" size={25} />
-          <div>
+          <LinkIcon kind="map" tone="map" size={22} />
+          <div className="grow">
             <small>官方校园地图 · 3D 校园 GIS</small>
             <h2>南信大校园地图</h2>
           </div>
+          <button
+            className="mapOpenBtn"
+            onClick={() => ctx.openCampus(mapLink)}
+          >
+            <Map size={15} />
+            打开地图
+            <ArrowUpRight size={13} />
+          </button>
         </div>
-        <div className="mapHeroTags">
-          <span>教学楼</span>
-          <span>食堂</span>
-          <span>驿站</span>
-          <span>地铁站</span>
-        </div>
-        <p>教学、住宿、吃饭、取件，一张地图都能找到。</p>
-        <button className="primary" onClick={() => ctx.openCampus(mapLink)}>
-          <Map size={18} />
-          打开校园地图
-          <ArrowUpRight size={17} />
-        </button>
+        <p className="mapHeroDesc">
+          教学楼 · 食堂 · 驿站 · 地铁站，一张地图都能找到
+        </p>
       </section>
 
       <Head
@@ -145,29 +140,28 @@ export default function Campus({ ctx }) {
           </button>
         ))}
       </div>
-      <div className="noticeFocusRow">
+      <div className="noticeTools">
+        <label className="search grow">
+          <Search size={18} />
+          <input
+            placeholder="搜索通知标题或发布单位"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
         <button
           type="button"
           className={"focusToggle" + (focusOnly ? " active" : "")}
+          aria-pressed={focusOnly}
           onClick={() => {
             setFocusOnly(!focusOnly);
             setExpanded(false);
           }}
         >
           <Bell size={14} />
-          只看重点
-          {focusCount > 0 && <span>{focusCount}</span>}
+          {focusOnly ? "重点中" : "只看重点"}
         </button>
-        <small>假期、校历、教学考试及报名 / 评教 / 选课等通知</small>
       </div>
-      <label className="search">
-        <Search size={18} />
-        <input
-          placeholder="搜索通知标题、发布单位或栏目"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </label>
 
       {error && (
         <div className="card noticeError">
@@ -225,7 +219,7 @@ export default function Campus({ ctx }) {
                     </small>
                   </span>
                   <b>{item.title}</b>
-                  <ChevronRight size={16} />
+                  {!canRemind && <ChevronRight size={16} />}
                 </button>
                 {canRemind && (
                   <button
@@ -252,7 +246,7 @@ export default function Campus({ ctx }) {
         </button>
       )}
       <small className="noticeFoot">
-        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。重点通知可点「设提醒」添加本机提醒；官方服务与生活入口在「我的」。
+        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。「只看重点」筛选假期、校历与报名 / 评教 / 选课等通知，可点「设提醒」添加本机提醒；官方服务与生活入口在「我的」。
       </small>
       <footer>校园地图与通知均来自南信大官方公开页面</footer>
     </>

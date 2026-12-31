@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { when } from "./format.js";
 import {
   FileUp,
   Download,
@@ -462,7 +463,7 @@ export function Term({ ctx }) {
         )}
         {cal?.synced ? (
           <small className="calSynced">
-            校历更新于：{new Date(cal.synced).toLocaleString()}
+            校历更新于：{when(cal.synced)}
           </small>
         ) : null}
       </div>

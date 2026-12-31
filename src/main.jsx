@@ -29,6 +29,7 @@ import {
   HealthPanel,
 } from "./CampusInfo";
 import { NoticeReminderPanel } from "./NoticeReminder";
+import { when } from "./format.js";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
 import { mergeParcels } from "./free";
 import { activeTerm, skipRestDays } from "./api-model";
@@ -600,14 +601,14 @@ function Panel({ ctx, kind, x }) {
           <p>
             {x.note || "暂无物流备注"}
             {x.remind && x.status === "待取件"
-              ? " · 提醒 " + new Date(x.remind).toLocaleString()
+              ? " · 提醒 " + when(x.remind)
               : ""}
           </p>
           <FreeTrack ctx={ctx} p={x} />
           {x.event && <small>来自本机通知，请核对取件信息。</small>}
           {x.log?.map((l) => (
             <small key={l.at}>
-              {new Date(l.at).toLocaleString()}　{l.status} ·{" "}
+              {when(l.at)}　{l.status} ·{" "}
               {l.source || "本机记录"}
             </small>
           ))}
@@ -664,20 +665,14 @@ function Panel({ ctx, kind, x }) {
             {window.Connect
               ? "Android 已接入本地通知，系统省电策略可能延迟提醒。"
               : "网页仅在运行期间检查提醒，请保持页面打开。"}
-            上课提醒在「我的」中设置。
           </p>
-          <button
-            className="soft"
-            onClick={() =>
-              permission()
-                .then(() =>
-                  tip(window.Connect ? "请确认系统通知权限" : "已开启通知"),
-                )
-                .catch((e) => tip(e.message))
-            }
-          >
+          <button className="line" onClick={() => open("settings")}>
             <Bell size={18} />
-            允许系统通知
+            <span className="grow">
+              提醒偏好设置
+              <small>上课提醒时间与系统通知权限</small>
+            </span>
+            <ChevronRight size={16} />
           </button>
           <div className="row">
             <button className="soft grow" onClick={() => open("task", "签到")}>
@@ -703,7 +698,7 @@ function Panel({ ctx, kind, x }) {
                 <span>
                   {t.title}
                   <small>
-                    {new Date(t.at).toLocaleString()} ·{" "}
+                    {when(t.at)} ·{" "}
                     {t.at <= now ? "已到时" : t.kind}
                   </small>
                 </span>
@@ -720,7 +715,7 @@ function Panel({ ctx, kind, x }) {
                 <span className="grow">
                   {r.title}
                   <small>
-                    {new Date(r.at).toLocaleString()} · 通知提醒
+                    {when(r.at)} · 通知提醒
                   </small>
                 </span>
                 <ChevronRight size={16} />
@@ -751,7 +746,7 @@ function Panel({ ctx, kind, x }) {
                 onClick={() => open("package", p)}
               >
                 {p.carrier} · 取件
-                <small>{new Date(p.remind).toLocaleString()}</small>
+                <small>{when(p.remind)}</small>
               </button>
             ))}
           {data.lead > 0 &&
@@ -1024,6 +1019,10 @@ function App({ seed }) {
     }
     if (item.id === "library") {
       open("library");
+      return;
+    }
+    if (item.id === "calendar") {
+      open("term");
       return;
     }
     openOfficial(item.url, item.label, item.id);

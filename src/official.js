@@ -15,15 +15,15 @@ export const OFFICIAL = {
 
 export const CAMPUS_LINKS = [
   { id: "map", label: "校园地图", sub: "3D 校园 GIS", url: OFFICIAL.map, icon: "map", tone: "map" },
-  { id: "school", label: "教务系统", sub: "选课 · 成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
+  { id: "school", label: "教务系统", sub: "选课成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
   { id: "portal", label: "融合门户", sub: "办事大厅", url: OFFICIAL.portal, icon: "portal", tone: "portal" },
-  { id: "calendar", label: "校历", sub: "教学周 · 假期", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
-  { id: "library", label: "图书馆", sub: "开放 · 预约 · 馆藏", url: OFFICIAL.library, icon: "library", tone: "library" },
+  { id: "calendar", label: "校历", sub: "教学周", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
+  { id: "library", label: "图书馆", sub: "开放预约", url: OFFICIAL.library, icon: "library", tone: "library" },
   { id: "mail", label: "校园邮箱", sub: "学生邮箱", url: OFFICIAL.mail, icon: "mail", tone: "mail" },
   { id: "bulletin", label: "通知公告", sub: "官网信息", url: OFFICIAL.bulletin, icon: "notice", tone: "notice" },
   { id: "vpn", label: "VPN", sub: "校外访问", url: OFFICIAL.vpn, icon: "vpn", tone: "vpn" },
-  { id: "jobs", label: "就业网", sub: "招聘 · 实习", url: OFFICIAL.jobs, icon: "jobs", tone: "jobs" },
-  { id: "website", label: "学校官网", sub: "南信大主页", url: "https://www.nuist.edu.cn/", icon: "website", tone: "website" },
+  { id: "jobs", label: "就业网", sub: "招聘实习", url: OFFICIAL.jobs, icon: "jobs", tone: "jobs" },
+  { id: "website", label: "学校官网", sub: "学校主页", url: "https://www.nuist.edu.cn/", icon: "website", tone: "website" },
 ];
 
 export const NOTICE_CATEGORIES = [

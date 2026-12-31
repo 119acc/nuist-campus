@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { RefreshCw, ChevronRight } from "lucide-react";
 import { common } from "./api-model.js";
+import { dayOnly } from "./format.js";
 async function request(path) {
   let resp;
   try {
@@ -64,7 +65,7 @@ export function Directory({ ctx }) {
         {ctx.data.directory
           ? entries.length +
             " 家承运商 · " +
-            new Date(ctx.data.directory.at).toLocaleDateString()
+            dayOnly(ctx.data.directory.at)
           : "内置常用承运商"}
       </p>
       <button className="soft" onClick={get} disabled={busy}>

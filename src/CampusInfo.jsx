@@ -46,18 +46,33 @@ export function LibraryPanel({ ctx }) {
         <b>楼层与馆藏分布</b>
         <small>主馆</small>
       </div>
-      <div className="card infoList">
-        {LIBRARY_INFO.floors.map((f) => (
-          <div className="infoRow floorRow" key={f.floor}>
-            <span className="infoBadge">{f.floor}</span>
-            <span className="grow">
-              <b>{f.items[0]}</b>
-              {f.items.slice(1).map((x) => (
-                <small key={x}>{x}</small>
-              ))}
-            </span>
-          </div>
-        ))}
+      <div className="card infoList floorAccordion">
+        {LIBRARY_INFO.floors.map((f) => {
+          const names = f.items.map((x) => x.split(" · ")[0]);
+          return (
+            <details className="floorItem" key={f.floor}>
+              <summary>
+                <span className="infoBadge">{f.floor}</span>
+                <span className="grow">
+                  <b>{f.floor} 层</b>
+                  <small>{names.join(" · ")}</small>
+                </span>
+                <ChevronRight size={15} className="floorChevron" />
+              </summary>
+              <div className="floorRooms">
+                {f.items.map((x) => {
+                  const [name, place] = x.split(" · ");
+                  return (
+                    <div className="floorRoom" key={x}>
+                      <b>{name}</b>
+                      {place && <small>{place}</small>}
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
       </div>
 
       <div className="sectionMini">
