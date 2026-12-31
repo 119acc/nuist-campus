@@ -40,6 +40,7 @@ import {
 import { reminders, permission, syncNative, alertNow } from "./reminders";
 import { lifeApps, launch } from "./adapters";
 import { CAMPUS_LINKS, fetchNotices } from "./official";
+import { fetchSchoolCalendar } from "./calendar-sync";
 import {
   CourseForm,
   GroupForm,
@@ -52,7 +53,7 @@ import {
 import { APP_VERSION } from "./version";
 import { shortRoom } from "./timetable";
 import { courseColorIndex } from "./colors";
-import { Home, Schedule, Profile, Recent, Head, ParcelsPanel } from "./pages";
+import { Home, Schedule, Profile, Recent, Head, ParcelsPanel, SettingsPanel } from "./pages";
 import Campus from "./CampusPage.jsx";
 import "./style.css";
 
@@ -66,6 +67,7 @@ const titles = {
   courseGroup: "整门课管理",
   groupEdit: "整门课设置",
   backup: "备份与导出",
+  settings: "设置",
   parcel: "添加快递",
   parcels: "快递",
   package: "包裹详情",
@@ -235,6 +237,8 @@ function Panel({ ctx, kind, x }) {
       return <Importer ctx={ctx} />;
     case "backup":
       return <BackupPanel ctx={ctx} />;
+    case "settings":
+      return <SettingsPanel ctx={ctx} />;
     case "manage":
       return <ManagePanel ctx={ctx} />;
     case "courseGroup":
@@ -651,6 +655,34 @@ function App({ seed }) {
       .catch(() => {});
     return () => {
       stop = true;
+    };
+  }, []);
+  // 启动后自动扫描一次学校校历（没有数据或超过 7 天时），供首页校历卡片解读。
+  useEffect(() => {
+    const cal = data.calendar;
+    if (
+      cal?.terms?.length &&
+      cal?.counts?.length &&
+      Date.now() - (cal.synced || 0) < 7 * 86400000
+    )
+      return;
+    let stop = false;
+    const timer = setTimeout(() => {
+      fetchSchoolCalendar()
+        .then((c) => {
+          if (stop) return;
+          if (c?.terms?.length && c?.counts?.length) {
+            set((d) => ({
+              ...d,
+              calendar: { ...c, synced: c.synced || Date.now() },
+            }));
+          }
+        })
+        .catch(() => {});
+    }, 1200);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
     };
   }, []);
   let today = dateKey(new Date(now)),

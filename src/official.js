@@ -23,6 +23,7 @@ export const CAMPUS_LINKS = [
   { id: "bulletin", label: "通知公告", sub: "官网信息", url: OFFICIAL.bulletin, icon: "notice", tone: "notice" },
   { id: "vpn", label: "VPN", sub: "校外访问", url: OFFICIAL.vpn, icon: "vpn", tone: "vpn" },
   { id: "jobs", label: "就业网", sub: "招聘 · 实习", url: OFFICIAL.jobs, icon: "jobs", tone: "jobs" },
+  { id: "website", label: "学校官网", sub: "南信大主页", url: "https://www.nuist.edu.cn/", icon: "website", tone: "website" },
 ];
 
 export const NOTICE_CATEGORIES = [

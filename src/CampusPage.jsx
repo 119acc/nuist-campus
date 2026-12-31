@@ -13,7 +13,6 @@ import {
   OFFICIAL,
   fetchNotices,
 } from "./official";
-import { lifeApps } from "./adapters";
 import { Head, LinkIcon } from "./pages";
 
 const STALE = 30 * 60 * 1000;
@@ -71,15 +70,12 @@ export default function Campus({ ctx }) {
   }, [items, q]);
   const visible = shown.slice(0, expanded ? shown.length : 8);
   const mapLink = CAMPUS_LINKS.find((item) => item.id === "map");
-  const officialLinks = CAMPUS_LINKS.filter(
-    (item) => !["map", "bulletin"].includes(item.id),
-  );
 
   return (
     <>
       <header>
         <div className="pageTitle">
-          <small>官方信息与校园入口</small>
+          <small>官方地图与通知公告</small>
           <h1>校园</h1>
         </div>
         <button
@@ -203,33 +199,8 @@ export default function Campus({ ctx }) {
         </button>
       )}
       <small className="noticeFoot">
-        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。
+        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。官方服务与生活入口在「我的」。
       </small>
-
-      <Head>官方服务</Head>
-      <div className="card serviceGrid">
-        {officialLinks.map((item) => (
-          <button key={item.id} onClick={() => ctx.openCampus(item)}>
-            <LinkIcon kind={item.icon} tone={item.tone} size={23} />
-            <span>{item.label}</span>
-            <small>{item.sub}</small>
-          </button>
-        ))}
-      </div>
-
-      <Head>校园生活</Head>
-      <div className="lifeGrid">
-        {Object.entries(lifeApps).map(([key, app]) => (
-          <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
-            <LinkIcon kind={app.icon} tone={key} size={24} />
-            <span className="grow">
-              <b>{app.label}</b>
-              <small>{app.name}</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </div>
       <footer>校园地图与通知均来自南信大官方公开页面</footer>
     </>
   );

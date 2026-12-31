@@ -6,8 +6,9 @@ import {
   Check,
   CalendarSync as CalendarIcon,
 } from "lucide-react";
-import { common, activeTerm, parseCalendar } from "./api-model.js";
+import { common, activeTerm } from "./api-model.js";
 import { week } from "./campus";
+import { fetchSchoolCalendar } from "./calendar-sync.js";
 const isNative = !!window.Connect;
 async function request(path) {
   let resp;
@@ -24,22 +25,6 @@ async function request(path) {
     throw Error((await resp.json().catch(() => null))?.error || "服务暂不可用");
   return resp;
 }
-function nativeCalendar() {
-  return new Promise((ok, fail) => {
-    const done = (text) => {
-      clearTimeout(timer);
-      delete window.schoolCalendar;
-      try {
-        ok(parseCalendar(text));
-      } catch {
-        fail(Error("未能读取校历，请检查网络后再试"));
-      }
-    };
-    const timer = setTimeout(() => done(""), 24000);
-    window.schoolCalendar = done;
-    window.Connect.calendar();
-  });
-}
 export function CalendarSync({ ctx }) {
   let [busy, set] = useState(false),
     [error, msg] = useState("");
@@ -48,14 +33,12 @@ export function CalendarSync({ ctx }) {
     set(true);
     msg("");
     try {
-      let c = isNative
-        ? await nativeCalendar()
-        : await (await request("calendar")).json();
+      let c = await fetchSchoolCalendar();
       if (!c.terms?.length || !c.counts?.length)
         throw Error("未能获取有效校历");
       let term = activeTerm(ctx.today, c);
       if (!term) throw Error("当前日期不在校历范围内");
-      ctx.update({ calendar: c, term: "" });
+      ctx.update({ calendar: { ...c, synced: c.synced || Date.now() }, term: "" });
       msg(
         "已跟随学校校历 · " +
           (week(ctx.today, term.start) <= term.weeks

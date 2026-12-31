@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCalendar } from "../src/api-model.js";
+import {
+  parseCalendar,
+  calendarInsight,
+  calendarHeadline,
+  calendarEnd,
+} from "../src/api-model.js";
 import { carrierSite, mergeParcels } from "../src/free.js";
 import { api } from "../provider.mjs";
 const notice = {
@@ -46,3 +51,26 @@ test("跳转仅使用固定官网，无单号请求和付费端点", async () =>
 });
 test("公开校历页面不完整时拒绝覆盖", () =>
   assert.throws(() => parseCalendar("统一身份认证")));
+
+test("校历解读：学期中、假期中、开学前与结束后", () => {
+  const cal = { terms: ["2026-08-31", "2027-02-22"], counts: [20, 18], synced: 123 };
+  assert.equal(calendarEnd(cal.terms[0], 20), "2027-01-17");
+  const inTerm = calendarInsight(cal, "2026-12-31");
+  assert.equal(inTerm.status, "in");
+  assert.equal(inTerm.week, 18);
+  assert.equal(inTerm.termIndex, 0);
+  assert.equal(inTerm.remainingWeeks, 2);
+  assert.equal(calendarHeadline(inTerm).title, "第 18 周");
+  const winter = calendarInsight(cal, "2027-01-25");
+  assert.equal(winter.status, "break");
+  assert.equal(winter.termIndex, 1);
+  assert.equal(winter.daysToNext, 28);
+  assert.match(calendarHeadline(winter).subtitle, /春季学期开学还有 28 天/);
+  const before = calendarInsight(cal, "2026-08-20");
+  assert.equal(before.status, "before");
+  assert.equal(before.daysToNext, 11);
+  const ended = calendarInsight(cal, "2027-07-10");
+  assert.equal(ended.status, "ended");
+  assert.equal(calendarHeadline(ended).title, "教学周已结束");
+  assert.equal(calendarInsight(null, "2026-12-31"), null);
+});

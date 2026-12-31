@@ -1,4 +1,4 @@
-import { dateKey, day } from "./campus.js";
+import { dateKey, day, add, diff, week, md } from "./campus.js";
 function matches(text, pattern) {
   const results = [];
   let m;
@@ -50,6 +50,121 @@ export function activeTerm(s, cal) {
   return s >= cal.terms[i]
     ? { start: cal.terms[i], weeks: cal.counts[i] }
     : null;
+}
+
+export function calendarEnd(start, weeks) {
+  return add(start, weeks * 7 - 1);
+}
+
+/**
+ * 扫描校历 + 当前日期，提炼首页卡片的重点信息。
+ * status: in（教学中）/ break（假期中，等下一学期）/ before（开学前）/ ended（学年结束）。
+ */
+export function calendarInsight(cal, today) {
+  if (!cal?.terms?.length || !cal?.counts?.length) return null;
+  const y = Number(String(cal.terms[0]).slice(0, 4));
+  const schoolYear = Number.isFinite(y) ? `${y}-${y + 1}学年` : "";
+  const termName = (i) => (i === 0 ? "秋季学期" : "春季学期");
+  const synced = cal.synced || 0;
+  const current = activeTerm(today, cal);
+  if (current) {
+    const idx = cal.terms[1] === current.start ? 1 : 0;
+    const w = week(today, current.start);
+    const weeks = current.weeks;
+    const end = calendarEnd(current.start, weeks);
+    if (w >= 1 && w <= weeks) {
+      const dayIn = diff(today, current.start) + 1;
+      return {
+        status: "in",
+        week: w,
+        weeks,
+        start: current.start,
+        end,
+        termIndex: idx,
+        termName: termName(idx),
+        schoolYear,
+        remainingWeeks: weeks - w,
+        progress: Math.max(3, Math.min(100, Math.round((dayIn / (weeks * 7)) * 100))),
+        synced,
+      };
+    }
+    const nextIdx = idx + 1;
+    if (nextIdx < cal.terms.length && cal.terms[nextIdx] > today) {
+      const nextStart = cal.terms[nextIdx];
+      return {
+        status: "break",
+        termIndex: nextIdx,
+        termName: termName(nextIdx),
+        schoolYear,
+        nextStart,
+        daysToNext: diff(nextStart, today),
+        lastEnd: end,
+        progress: 100,
+        synced,
+      };
+    }
+    return {
+      status: "ended",
+      termIndex: idx,
+      termName: termName(idx),
+      schoolYear,
+      lastEnd: end,
+      progress: 100,
+      synced,
+    };
+  }
+  const first = cal.terms[0];
+  if (today < first) {
+    return {
+      status: "before",
+      termIndex: 0,
+      termName: termName(0),
+      schoolYear,
+      nextStart: first,
+      daysToNext: diff(first, today),
+      progress: 0,
+      synced,
+    };
+  }
+  return null;
+}
+
+/** 把校历解读转换成首页卡片/详情页共用的标题、说明与进度。 */
+export function calendarHeadline(insight) {
+  if (!insight) return null;
+  const year = insight.schoolYear ? insight.schoolYear + " · " : "";
+  switch (insight.status) {
+    case "in":
+      return {
+        title: `第 ${insight.week} 周`,
+        subtitle: `距本学期结束还有 ${insight.remainingWeeks} 周`,
+        meta: `${md(insight.start)} – ${md(insight.end)} · 共 ${insight.weeks} 周`,
+        progress: insight.progress,
+      };
+    case "break":
+      return {
+        title: "假期中",
+        subtitle: `距${insight.termName}开学还有 ${insight.daysToNext} 天`,
+        meta: `${year}下一学期 ${md(insight.nextStart)} 开学`,
+        progress: 100,
+      };
+    case "before":
+      return {
+        title: "假期中",
+        subtitle: `距${insight.termName}开学还有 ${insight.daysToNext} 天`,
+        meta: `${year}${md(insight.nextStart)} 开学`,
+        progress: 0,
+      };
+    case "ended":
+      return {
+        title: "教学周已结束",
+        subtitle: `上一学期至 ${md(insight.lastEnd)} 结束`,
+        meta: `${year}${insight.termName}已结束`,
+        progress: 100,
+      };
+    default:
+      return null;
+  }
 }
 export const common = [
   ["中通快递", "zhongtong"],

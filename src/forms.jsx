@@ -35,6 +35,11 @@ import {
   courseNameKey,
 } from "./campus";
 import { CalendarSync } from "./online";
+import {
+  calendarInsight,
+  calendarHeadline,
+  calendarEnd,
+} from "./api-model";
 import { readCourses } from "./imports";
 import { parseEduCourses, hasEduBridge } from "./edu";
 import { statuses, parseNotice } from "./adapters";
@@ -383,41 +388,114 @@ export function GroupForm({ ctx, x }) {
   );
 }
 export function Term({ ctx }) {
+  const cal = ctx.data.calendar;
+  const insight = calendarInsight(cal, ctx.today);
+  const head = calendarHeadline(insight);
+  const terms = cal?.terms?.length
+    ? cal.terms.map((start, i) => ({
+        start,
+        end: calendarEnd(start, cal.counts[i]),
+        weeks: cal.counts[i],
+        index: i,
+      }))
+    : [];
   return (
-    <Form
-      onSave={(v) => {
-        if (monday(v.term) !== v.term) throw Error("请选择第一周的周一");
-        ctx.finish({ term: v.term }, "已设置教学周");
-      }}
-    >
-      <a
-        className="line"
-        href={campus.calendar}
-        target="_blank"
-        rel="noreferrer"
-      >
-        <CalendarDays />
-        查看南信大官方校历
-        <ExternalLink />
-      </a>
-      <CalendarSync ctx={ctx} />
-      <Field
-        key={ctx.term}
-        name="term"
-        type="date"
-        label="第 1 周的周一"
-        defaultValue={ctx.term}
-        required
-      />
-      <p>手动设置仅影响周次和新课程。</p>
+    <>
+      <div className="card calDetail">
+        <div className="calHead">
+          <span className="calIcon">
+            <CalendarDays size={19} />
+          </span>
+          <span className="grow">
+            <b>校历解读</b>
+            <small>
+              {insight
+                ? insight.schoolYear + " · " + insight.termName
+                : "学校校历尚未同步"}
+            </small>
+          </span>
+        </div>
+        {head ? (
+          <>
+            <div className="calMain">
+              <b>{head.title}</b>
+              <span>{head.subtitle}</span>
+            </div>
+            <div className="calBar">
+              <i style={{ width: head.progress + "%" }} />
+            </div>
+            <small className="calMeta">{head.meta}</small>
+          </>
+        ) : (
+          <p className="manageHint">
+            还没有读取学校校历，点下方「同步南信大校历」或「打开官网校历」查看官方页面。
+          </p>
+        )}
+        {cal?.synced ? (
+          <small className="calSynced">
+            上次同步：{new Date(cal.synced).toLocaleString()}
+          </small>
+        ) : null}
+      </div>
+
+      {terms.length > 0 && (
+        <div className="card termList">
+          {terms.map((t) => (
+            <div
+              key={t.start}
+              className={
+                "termRow" + (insight?.termIndex === t.index ? " current" : "")
+              }
+            >
+              <span className="termBadge">{t.index === 0 ? "秋" : "春"}</span>
+              <span className="grow">
+                <b>{t.index === 0 ? "秋季学期" : "春季学期"}</b>
+                <small>
+                  {md(t.start)} – {md(t.end)} · 共 {t.weeks} 周
+                </small>
+              </span>
+              {insight?.termIndex === t.index && <em>当前</em>}
+            </div>
+          ))}
+        </div>
+      )}
+
       <button
         type="button"
-        className="soft"
-        onClick={() => ctx.finish({ term: "" }, "已恢复自动识别")}
+        className="primary"
+        onClick={() => ctx.openOfficial(campus.calendar, "南信大校历")}
       >
-        跟随校历
+        <ExternalLink size={16} />
+        打开官网校历
       </button>
-    </Form>
+
+      <CalendarSync ctx={ctx} />
+
+      <Form
+        label="保存教学周"
+        onSave={(v) => {
+          if (monday(v.term) !== v.term) throw Error("请选择第一周的周一");
+          ctx.finish({ term: v.term }, "已设置教学周");
+        }}
+      >
+        <Field
+          key={ctx.term}
+          name="term"
+          type="date"
+          label="第 1 周的周一"
+          defaultValue={ctx.term}
+          required
+        />
+        <p>手动设置仅影响周次和新课程；点击「跟随校历」会自动按学校校历计算。</p>
+        <button
+          type="button"
+          className="soft"
+          onClick={() => ctx.finish({ term: "" }, "已恢复自动识别")}
+        >
+          跟随校历
+        </button>
+      </Form>
+    </>
   );
 }
 function groupPreviewCourses(items) {

@@ -4,8 +4,8 @@ $toolsDir=Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
 $jar=Join-Path $env:ANDROID_HOME "platforms\android-36\android.jar"
 $keystore=Join-Path $env:USERPROFILE ".android\debug.keystore"
 if(!(Test-Path $keystore)){throw 'Android debug keystore missing. See README.'}
-$versionCode="2"
-$versionName="1.1.0"
+$versionCode="3"
+$versionName="1.2.0"
 $keyAlias="androiddebugkey"; $storePass="android"; $keyPass="android"
 $releaseProps=Join-Path $PSScriptRoot "release.properties"
 if(Test-Path $releaseProps){

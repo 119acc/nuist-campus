@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   Bell,
   Bike,
@@ -37,6 +37,7 @@ import {
   Info,
   GraduationCap,
   Save,
+  Globe,
 } from "lucide-react";
 import {
   campus,
@@ -52,7 +53,7 @@ import {
 } from "./campus";
 import { APP_VERSION } from "./version";
 import { NoticeEntry } from "./ParcelTools.jsx";
-import { activeTerm } from "./api-model";
+import { activeTerm, calendarInsight, calendarHeadline } from "./api-model";
 import { lifeApps, statuses } from "./adapters";
 import { CAMPUS_LINKS } from "./official";
 import { permission } from "./reminders";
@@ -69,6 +70,7 @@ const linkIcons = {
   notice: Megaphone,
   vpn: Wifi,
   jobs: BriefcaseBusiness,
+  website: Globe,
   water: GlassWater,
   wash: WashingMachine,
   learn: ClipboardCheck,
@@ -183,44 +185,53 @@ export function Recent({ ctx, expanded = false }) {
   );
 }
 
-function ToolGrid({ ctx }) {
-  const pending = ctx.data.parcels.filter((p) => p.status === "待取件").length;
-  const taskCount = ctx.data.tasks.filter((t) => !t.done).length;
-  const mapLink = CAMPUS_LINKS.find((x) => x.id === "map");
-  const tools = [
-    { key: "import", label: "导入课表", Icon: FileUp, onClick: () => ctx.open("import") },
-    { key: "add", label: "手动加课", Icon: Plus, onClick: () => ctx.open("course") },
-    { key: "map", label: "校园地图", Icon: Map, onClick: () => ctx.openCampus(mapLink) },
-    { key: "notice", label: "校园通知", Icon: Megaphone, onClick: () => ctx.go(2) },
-    { key: "term", label: "校历周次", Icon: CalendarRange, onClick: () => ctx.open("term") },
-    {
-      key: "parcels",
-      label: "快递取件",
-      Icon: Package,
-      badge: pending ? pending : "",
-      onClick: () => ctx.open("parcels"),
-    },
-    {
-      key: "alerts",
-      label: "提醒中心",
-      Icon: Bell,
-      badge: ctx.due ? "!" : taskCount ? taskCount : "",
-      onClick: () => ctx.open("alerts"),
-    },
-    { key: "backup", label: "备份导出", Icon: Save, onClick: () => ctx.open("backup") },
-  ];
+function CalendarCard({ ctx }) {
+  const cal = ctx.data.calendar;
+  const insight = calendarInsight(cal, ctx.today);
+  const head = insight
+    ? calendarHeadline(insight)
+    : (() => {
+        const w = week(ctx.today, ctx.term);
+        const inTerm = w > 0 && w <= 20;
+        return {
+          title: inTerm ? "第 " + w + " 周" : "教学周外",
+          subtitle: "校历数据尚未同步，点按查看与同步",
+          meta: "按默认学期估算 · 可在详情页同步学校校历",
+          progress: inTerm ? Math.max(3, Math.min(100, Math.round((w / 20) * 100))) : 0,
+        };
+      })();
   return (
-    <div className="toolGrid">
-      {tools.map(({ key, label, Icon, badge, onClick }) => (
-        <button key={key} className={"toolTile tone-" + key} onClick={onClick}>
-          <span className="toolIcon">
-            <Icon size={19} strokeWidth={2.1} />
-            {badge ? <em className="toolBadge">{badge}</em> : null}
-          </span>
-          <b>{label}</b>
-        </button>
-      ))}
-    </div>
+    <button
+      className="calendarCard card"
+      onClick={() => ctx.open("term")}
+      aria-label="校历解读，查看详情"
+    >
+      <div className="calHead">
+        <span className="calIcon">
+          <CalendarRange size={19} />
+        </span>
+        <span className="grow">
+          <b>校历解读</b>
+          <small>
+            {insight
+              ? insight.schoolYear + " · " + insight.termName
+              : "南信大校历"}
+          </small>
+        </span>
+        <span className="calAction">
+          查看详情
+          <ChevronRight size={14} />
+        </span>
+      </div>
+      <div className="calMain">
+        <b>{head.title}</b>
+        <span>{head.subtitle}</span>
+      </div>
+      <div className="calBar">
+        <i style={{ width: head.progress + "%" }} />
+      </div>
+      <small className="calMeta">{head.meta}</small>
+    </button>
   );
 }
 
@@ -231,13 +242,12 @@ export function Home({ ctx }) {
   const next = all.find((c) => c.at > now);
   const current = all.find((c) => c.at <= now && now < c.until);
   const pending = data.parcels.filter((p) => p.status === "待取件");
+  const transit = data.parcels.filter((p) => p.status === "运输中").length;
   const tasks = data.tasks.filter((t) => !t.done);
-  const notices =
-    data.noticeCache?.student?.items ||
-    data.noticeCache?.all?.items ||
-    Object.values(data.noticeCache || {})[0]?.items ||
-    [];
-  const briefs = notices.slice(0, 2);
+  const laterToday =
+    next && next.on === today
+      ? all.filter((c) => c.on === today && c.at > next.at)
+      : [];
   const nextDay =
     next &&
     (next.on === today
@@ -340,6 +350,38 @@ export function Home({ ctx }) {
         )}
       </button>
 
+      <CalendarCard ctx={ctx} />
+
+      <button className="parcelStrip parcelCard card" onClick={() => open("parcels")}>
+        <span className="parcelGlyph">
+          <Package size={21} />
+        </span>
+        <span className="grow">
+          <small>快递取件</small>
+          <b>
+            {pending.length
+              ? "待取 " + pending.length + " 件"
+              : transit
+                ? transit + " 件运输中"
+                : "暂无待取包裹"}
+          </b>
+          <em className="parcelSub">
+            {pending.length
+              ? [
+                  pending[0]?.address,
+                  pending[0]?.code ? "" : "取件码待补充",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "点按查看取件码"
+              : "粘贴取件短信可自动识别取件码"}
+          </em>
+        </span>
+        {pending.length > 0 && pending[0]?.code ? (
+          <em className="codePill">{pending[0].code}</em>
+        ) : null}
+        <ChevronRight size={17} />
+      </button>
+
       {(tasks.length > 0 || current) && (
         <>
           <Head>进行中</Head>
@@ -374,58 +416,26 @@ export function Home({ ctx }) {
         </>
       )}
 
-      <Head>常用工具</Head>
-      <ToolGrid ctx={ctx} />
-
-      <Head action="全部通知" onClick={() => go(2)}>
-        校园快讯
-      </Head>
-      <div className="card briefList">
-        {briefs.length ? (
-          briefs.map((item, i) => (
-            <button
-              key={item.id}
-              className="briefRow"
-              onClick={() => ctx.openOfficial(item.url, item.title)}
-            >
-              <span className="briefIndex">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span className="grow">
-                <span className="briefMeta">
-                  <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
-                    {item.tag || item.category || "通知"}
-                  </em>
-                  <small>
-                    {item.date}
-                    {item.org ? " · " + item.org : ""}
-                  </small>
-                </span>
-                <b>{item.title}</b>
-              </span>
-              <ChevronRight size={16} />
-            </button>
-          ))
-        ) : (
-          <button className="briefRow emptyBrief" onClick={() => go(2)}>
-            <span className="briefIndex">01</span>
-            <span className="grow">
-              <span className="briefMeta">
-                <em className="tag">公告</em>
-                <small>南信大信息公告栏</small>
-              </span>
-              <b>查看南信大通知公告</b>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        )}
-      </div>
+      {laterToday.length > 0 && (
+        <>
+          <Head action="打开课表" onClick={() => go(1)}>
+            今天还有 {laterToday.length} 节
+          </Head>
+          <div className="card todayMore">
+            {laterToday.map((c) => (
+              <CourseRow ctx={ctx} c={c} key={c.id + c.on} />
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }
 
 export function Schedule({ ctx }) {
   const { open, selected, select, today, term, all, data } = ctx;
+  const touch = useRef(null);
+  const swiped = useRef(false);
   const mondayKey = monday(selected);
   const termStart = data.term || activeTerm(selected, data.calendar)?.start || term;
   const w = week(selected, termStart);
@@ -437,6 +447,7 @@ export function Schedule({ ctx }) {
     today >= mondayKey && today <= add(mondayKey, 6) ? day(today) - 1 : -1;
 
   function addAtCell(e) {
+    if (swiped.current) return;
     if (e.target.closest?.(".ttCourse")) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -482,7 +493,39 @@ export function Schedule({ ctx }) {
         </button>
       </header>
 
-      <div className="card timetableCard">
+      <div
+        className="card timetableCard"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          if (t) touch.current = { x: t.clientX, y: t.clientY };
+          swiped.current = false;
+        }}
+        onTouchCancel={() => {
+          touch.current = null;
+        }}
+        onTouchEnd={(e) => {
+          const s = touch.current;
+          touch.current = null;
+          if (!s) return;
+          const t = e.changedTouches[0];
+          if (!t) return;
+          const dx = t.clientX - s.x;
+          const dy = t.clientY - s.y;
+          if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            swiped.current = true;
+            select(add(selected, dx < 0 ? 7 : -7));
+            setTimeout(() => {
+              swiped.current = false;
+            }, 350);
+          }
+        }}
+        onClickCapture={(e) => {
+          if (swiped.current) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+      >
         <div className="ttNav">
           <button
             className="ttArrow"
@@ -593,6 +636,7 @@ export function Schedule({ ctx }) {
                         }
                         title={`${b.name} ${b.start}-${b.end}${room ? " " + room : ""}`}
                         onClick={(e) => {
+                          if (swiped.current) return;
                           e.stopPropagation();
                           open("event", b);
                         }}
@@ -605,7 +649,9 @@ export function Schedule({ ctx }) {
                 })}
               </div>
             </div>
-            <p className="ttHint">点课程看详情，点空白格可直接添加课程</p>
+            <p className="ttHint">
+              左右滑动切换周 · 点课程看详情，点空白格可直接添加课程
+            </p>
           </>
         )}
       </div>
@@ -749,21 +795,22 @@ export function ParcelsPanel({ ctx }) {
 }
 
 export function Profile({ ctx }) {
-  const { data, update, open } = ctx;
+  const { data, open } = ctx;
   const pending = data.parcels.filter((p) => p.status === "待取件").length;
-  const activeMode =
-    data.theme === "auto"
-      ? "跟随系统 · " + (ctx.themeMode === "dark" ? "深色" : "浅色")
-      : data.theme === "dark"
-        ? "深色"
-        : "浅色";
+  const officialLinks = CAMPUS_LINKS.filter(
+    (item) => !["map", "bulletin"].includes(item.id),
+  );
   return (
     <>
       <header>
         <div className="pageTitle">
-          <small>本地设置</small>
+          <small>校园服务与个人入口</small>
           <h1>我的</h1>
         </div>
+        <button className="chip" onClick={() => open("settings")}>
+          <Settings2 size={16} />
+          设置
+        </button>
       </header>
 
       <div className="card profileCard">
@@ -796,10 +843,73 @@ export function Profile({ ctx }) {
         </button>
       </div>
 
-      <Head>偏好设置</Head>
+      <Head>官方服务</Head>
+      <div className="card serviceGrid">
+        {officialLinks.map((item) => (
+          <button key={item.id} onClick={() => ctx.openCampus(item)}>
+            <LinkIcon kind={item.icon} tone={item.tone} size={23} />
+            <span>{item.label}</span>
+            <small>{item.sub}</small>
+          </button>
+        ))}
+      </div>
+
+      <Head>校园生活</Head>
+      <div className="lifeGrid">
+        {Object.entries(lifeApps).map(([key, app]) => (
+          <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
+            <LinkIcon kind={app.icon} tone={key} size={24} />
+            <span className="grow">
+              <b>{app.label}</b>
+              <small>{app.name}</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>
+
+      <Head>功能与数据</Head>
+      <div className="card">
+        {[
+          ["alerts", "提醒中心", Bell],
+          ["binding", "取件通知与查物流", Package],
+          ["backup", "备份与导出", Save],
+          ["history", "最近访问", History],
+        ].map(([k, s, Icon]) => (
+          <button key={k} className="line" onClick={() => open(k)}>
+            <Icon />
+            <span className="grow">{s}</span>
+            <ChevronRight />
+          </button>
+        ))}
+      </div>
+      <footer>信大校园 · 非官方学生工具</footer>
+    </>
+  );
+}
+
+/** 独立设置页：偏好、通知权限、数据隐私与关于。 */
+export function SettingsPanel({ ctx }) {
+  const { data, update, open, tip } = ctx;
+  const activeMode =
+    data.theme === "auto"
+      ? "跟随系统 · " + (ctx.themeMode === "dark" ? "深色" : "浅色")
+      : data.theme === "dark"
+        ? "深色"
+        : "浅色";
+  function askPermission() {
+    permission()
+      .then(() =>
+        tip(window.Connect ? "请确认系统通知权限" : "已开启通知"),
+      )
+      .catch((e) => tip(e.message));
+  }
+  return (
+    <>
+      <Head>外观</Head>
       <div className="card settings">
         <div className="settingHead">
-          <b>外观</b>
+          <b>外观模式</b>
           <small>{activeMode}</small>
         </div>
         <div className="seg">
@@ -818,6 +928,10 @@ export function Profile({ ctx }) {
             </button>
           ))}
         </div>
+      </div>
+
+      <Head>提醒偏好</Head>
+      <div className="card settings">
         <label className="line">
           <span className="grow">上课提醒</span>
           <select
@@ -835,38 +949,33 @@ export function Profile({ ctx }) {
             ))}
           </select>
         </label>
+        <button className="line" onClick={askPermission}>
+          <Bell size={18} />
+          <span className="grow">
+            系统通知权限
+            <small>上课、取件与自定义提醒</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
       </div>
 
-      <Head>学习与工具</Head>
+      <Head>数据与关于</Head>
       <div className="card">
-        {[
-          ["alerts", "提醒中心", Bell],
-          ["term", "校历与教学周", CalendarDays],
-          ["backup", "备份与导出", Save],
-          ["binding", "取件通知与查物流", Package],
-        ].map(([k, s, Icon]) => (
-          <button key={k} className="line" onClick={() => open(k)}>
-            <Icon />
-            <span className="grow">{s}</span>
-            <ChevronRight />
-          </button>
-        ))}
+        <button className="line" onClick={() => open("privacy")}>
+          <ShieldCheck size={18} />
+          <span className="grow">本地数据与隐私</span>
+          <ChevronRight size={16} />
+        </button>
+        <button className="line" onClick={() => open("about")}>
+          <Info size={18} />
+          <span className="grow">数据来源与关于</span>
+          <small>v{APP_VERSION}</small>
+          <ChevronRight size={16} />
+        </button>
       </div>
-      <Head>记录与数据</Head>
-      <div className="card">
-        {[
-          ["history", "最近访问", History],
-          ["privacy", "本地数据与隐私", ShieldCheck],
-          ["about", "数据来源与关于", Info],
-        ].map(([k, s, Icon]) => (
-          <button key={k} className="line" onClick={() => open(k)}>
-            <Icon />
-            <span className="grow">{s}</span>
-            <ChevronRight />
-          </button>
-        ))}
-      </div>
-      <footer>信大校园 · 非官方学生工具</footer>
+      <p className="manageHint">
+        设置保存在本机；选择「系统」时会跟随手机深浅色自动切换。
+      </p>
     </>
   );
 }

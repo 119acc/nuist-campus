@@ -345,6 +345,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .notice { --tint: #fae4e1; --icon: #bf5c50; }
 .vpn { --tint: #e1f1ec; --icon: #18806c; }
 .jobs { --tint: #f6edd7; --icon: #a37d1d; }
+.website { --tint: #e7ecf5; --icon: #4b5f9e; }
 .water { --tint: #dff2f6; --icon: #178ca0; }
 .wash { --tint: #ede5f6; --icon: #7754a6; }
 .learn { --tint: #faeadb; --icon: #c27629; }
@@ -1714,6 +1715,143 @@ footer {
 .backupPreview .previewStats { grid-template-columns: repeat(3, 1fr); }
 .backupNote { font-size: 10.5px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
 .dangerLink { color: var(--clay); font-size: 12px; padding: 10px 0; }
+
+/* —— 首页校历解读卡片 —— */
+.calendarCard {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 13px 15px 12px;
+  text-align: left;
+  color: var(--ink);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.calHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.calIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.calHead b { display: block; font-size: 13.5px; }
+.calHead small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.calAction {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.calMain {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.calMain b {
+  font-size: 23px;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+.calMain span {
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: right;
+  line-height: 1.4;
+}
+.calBar {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.calBar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--pine), var(--gold));
+  transition: width 0.3s;
+}
+.calMeta {
+  width: 100%;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.calDetail { display: flex; flex-direction: column; gap: 10px; padding: 14px 15px; margin-bottom: 10px; }
+.calSynced { font-size: 10px; color: var(--muted); }
+.termList { padding: 4px 12px; margin-bottom: 10px; }
+.termRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.termRow + .termRow { border-top: 1px solid var(--line); }
+.termBadge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 12px;
+  font-weight: 750;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.termRow b { display: block; font-size: 13px; }
+.termRow small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.termRow em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.termRow.current .termBadge { background: var(--pine); color: #fffdf7; }
+
+/* 首页快递卡片补充 */
+.parcelStrip small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 650;
+  letter-spacing: 0.3px;
+}
+.parcelSub {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+.parcelCard .codePill { margin-left: auto; }
+.parcelCard > svg { margin-left: 0; }
+.todayMore { padding: 2px 10px; }
+.timetableCard { touch-action: pan-y; }
 @media (min-width: 550px) {
   body { background: color-mix(in srgb, var(--bg) 90%, #6f806f); }
   #root { box-shadow: 0 0 68px rgba(43, 55, 43, 0.15); }
