@@ -18,6 +18,8 @@ import {
   Plus,
   Copy,
   Info,
+  MapPin,
+  Pencil,
 } from "lucide-react";
 import { Directory } from "./online";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
@@ -31,6 +33,7 @@ import {
   dateKey,
   md,
   wd,
+  week,
   time,
   adjust,
   courseNameKey,
@@ -51,7 +54,7 @@ import {
   BackupPanel,
 } from "./forms";
 import { APP_VERSION } from "./version";
-import { shortRoom } from "./timetable";
+import { shortRoom, minutes } from "./timetable";
 import { courseColorIndex } from "./colors";
 import { Home, Schedule, Profile, Recent, Head, ParcelsPanel, SettingsPanel } from "./pages";
 import Campus from "./CampusPage.jsx";
@@ -225,6 +228,305 @@ function CourseGroupPanel({ ctx, x }) {
   );
 }
 
+function CourseDetailPanel({ ctx, x }) {
+  const { data, now, open, finish, confirm } = ctx;
+  const nameKey = courseNameKey(x);
+  const xTerm = String(x.term || "");
+  const groupRecords = data.courses.filter(
+    (c) => courseNameKey(c) === nameKey && String(c.term || "") === xTerm,
+  );
+  const records = groupRecords.length ? groupRecords : [x];
+  let planned = [];
+  try {
+    planned = schedule(records);
+  } catch {
+    planned = [];
+  }
+  const actual = skipRestDays(planned, data.calendar);
+  const pausedByCalendar = Math.max(0, planned.length - actual.length);
+  const total = actual.length;
+  const done = actual.filter((e) => e.until < now).length;
+  const ongoing = actual.find((e) => e.at <= now && now < e.until);
+  const next = actual.find((e) => e.at > now);
+  const progress = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const dayAt = x.on || x.date || "";
+  const dateText = /^\d{4}-\d{2}-\d{2}$/.test(dayAt)
+    ? `${dayAt.slice(0, 4)}年${md(dayAt)} ${wd(dayAt)}`
+    : "周" + " 一二三四五六日"[x.day];
+  const active = x.on ? activeTerm(x.on, data.calendar) : null;
+  const weekNo = x.on && active ? week(x.on, active.start) : 0;
+  const showWeek = weekNo >= 1 && !!active && weekNo <= active.weeks;
+  const weeksLabel = x.weeks
+    ? String(x.weeks).replace(/周$/, "") + " 周"
+    : showWeek
+      ? "第 " + weekNo + " 周"
+      : x.date
+        ? "单次安排"
+        : "常规排课";
+  const startMin = minutes(x.start);
+  const endMin = minutes(x.end);
+  const duration =
+    Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+      ? endMin - startMin
+      : null;
+  const otherToday = x.on
+    ? (ctx.classes || ctx.all || [])
+        .filter(
+          (e) =>
+            e.on === x.on &&
+            !(e.id === x.id && e.start === x.start && e.end === x.end),
+        )
+        .sort((a, b) => a.at - b.at)
+    : [];
+  let nextLabel = "课程状态";
+  let nextMain = total ? "本学期课程已结束" : "暂无排课信息";
+  let nextSub = "";
+  if (ongoing) {
+    nextLabel = "正在上课中";
+    nextMain = `${ongoing.start}–${ongoing.end} · ${shortRoom(ongoing.room) || "地点待定"}`;
+    nextSub = next
+      ? `下一次 ${md(next.on)} ${wd(next.on)} ${next.start}`
+      : "之后暂无后续安排";
+  } else if (next) {
+    nextLabel = "下一次课";
+    nextMain = `${md(next.on)} ${wd(next.on)} ${next.start}–${next.end}`;
+    nextSub = [shortRoom(next.room) || "地点待定", next.teacher]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return (
+    <div className="courseDetail">
+      <div className={"courseHero c" + courseColorIndex(x)}>
+        <div className="courseHeroTop">
+          <i className="courseHeroDot" />
+          <div className="grow">
+            <h2>{x.name}</h2>
+            <p className="courseHeroWhen">
+              {dateText}
+              {x.on && otherToday.length > 0
+                ? ` · 当天 ${otherToday.length + 1} 节课`
+                : ""}
+            </p>
+          </div>
+        </div>
+        <div className="courseHeroTime">
+          <b>
+            {x.start} – {x.end}
+          </b>
+          {duration && <em>{duration} 分钟</em>}
+        </div>
+      </div>
+
+      <div className="courseFacts">
+        <div className="courseFact wide">
+          <span className="courseFactIcon">
+            <MapPin size={17} />
+          </span>
+          <span className="grow">
+            <small>上课地点</small>
+            <b>{x.room || "教室未填写"}</b>
+          </span>
+        </div>
+        <div className="courseFact">
+          <span className="courseFactIcon">
+            <UserRound size={17} />
+          </span>
+          <span className="grow">
+            <small>任课教师</small>
+            <b>{x.teacher || "未填写"}</b>
+          </span>
+        </div>
+        <div className="courseFact">
+          <span className="courseFactIcon">
+            <CalendarDays size={17} />
+          </span>
+          <span className="grow">
+            <small>上课周次</small>
+            <b>{weeksLabel}</b>
+          </span>
+        </div>
+      </div>
+
+      <div className="courseProgress">
+        <div className="courseProgressHead">
+          <b>本学期进度</b>
+          <span>{total ? `已完成 ${done}/${total} 次` : "暂无排课"}</span>
+        </div>
+        {total > 0 && (
+          <>
+            <div className="courseProgressBar">
+              <i style={{ width: progress + "%" }} />
+            </div>
+            <div className="courseProgressMeta">
+              <span>已结束 {done} 次</span>
+              <span>待上 {total - done} 次</span>
+            </div>
+          </>
+        )}
+        {pausedByCalendar > 0 && (
+          <small className="coursePausedNote">
+            校历休课已自动跳过 {pausedByCalendar} 次
+          </small>
+        )}
+        <div className="courseNext">
+          <Clock3 size={15} />
+          <span className="grow">
+            <b>{nextLabel}</b>
+            <small>
+              {nextMain}
+              {nextSub ? " · " + nextSub : ""}
+            </small>
+          </span>
+        </div>
+      </div>
+
+      {otherToday.length > 0 && (
+        <div className="courseDayOther">
+          <div className="courseSectionTitle">
+            <b>当天其他课程</b>
+            <small>{otherToday.length} 节</small>
+          </div>
+          <div className="courseDayList">
+            {otherToday.slice(0, 4).map((c) => (
+              <div className="courseDayItem" key={c.id + c.on}>
+                <span className="courseDayTime">{c.start}</span>
+                <span className="grow">
+                  <b>{c.name}</b>
+                  <small>{shortRoom(c.room) || "地点待定"}</small>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {x.skip?.length > 0 && (
+        <div className="courseSkipList">
+          <div className="courseSectionTitle">
+            <b>停课记录</b>
+            <small>{x.skip.length} 条</small>
+          </div>
+          <div className="courseDayList">
+            {x.skip.map((d) => (
+              <div className="courseSkipRow" key={d}>
+                <span className="grow">{d} 已停课</span>
+                <button
+                  onClick={() =>
+                    finish(
+                      {
+                        courses: data.courses.map((c) =>
+                          c.id === x.id
+                            ? { ...c, skip: c.skip.filter((s) => s !== d) }
+                            : c,
+                        ),
+                      },
+                      "已恢复原课次，请单独检查补课安排",
+                    )
+                  }
+                >
+                  恢复
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {groupRecords.length > 1 && (
+        <button
+          className="courseManageRow"
+          onClick={() =>
+            open("courseGroup", { name: x.name, term: x.term })
+          }
+        >
+          <span className="grow">
+            <b>整门课管理</b>
+            <small>共 {groupRecords.length} 段安排 · 改名、调色或删除</small>
+          </span>
+          <ChevronRight size={17} />
+        </button>
+      )}
+
+      <div className={"courseActions" + (x.on ? "" : " single")}>
+        <button className="primary" onClick={() => open("course", x)}>
+          <Pencil size={14} />
+          编辑安排
+        </button>
+        {x.on && (
+          <>
+            <button className="soft" onClick={() => open("move", x)}>
+              单次调课
+            </button>
+            <button
+              className="soft"
+              onClick={() =>
+                confirm("取消 " + x.on + " 这一次课？", () =>
+                  finish({ courses: adjust(data.courses, x) }, "本次已停课"),
+                )
+              }
+            >
+              本次停课
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="courseDeleteLinks">
+        {groupRecords.length > 1 ? (
+          <button
+            className="courseDeleteLink"
+            onClick={() =>
+              confirm(
+                `删除「${x.name}」整门课（共 ${groupRecords.length} 段安排）？单独的补课安排将保留。`,
+                () =>
+                  finish(
+                    {
+                      courses: data.courses.filter(
+                        (c) => !groupRecords.some((r) => r.id === c.id),
+                      ),
+                    },
+                    "整门课已删除",
+                  ),
+              )
+            }
+          >
+            删除整门课（{groupRecords.length} 段）
+          </button>
+        ) : (
+          <button
+            className="courseDeleteLink"
+            onClick={() =>
+              confirm("确定删除这门课程？", () =>
+                finish(
+                  { courses: data.courses.filter((c) => c.id !== x.id) },
+                  "课程已删除",
+                ),
+              )
+            }
+          >
+            删除课程
+          </button>
+        )}
+        {x.date && groupRecords.length > 1 && (
+          <button
+            className="courseDeleteLink"
+            onClick={() =>
+              confirm("仅删除这次单次调课安排？", () =>
+                finish(
+                  { courses: data.courses.filter((c) => c.id !== x.id) },
+                  "已删除这次单次安排",
+                ),
+              )
+            }
+          >
+            仅删除这次单次安排
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Panel({ ctx, kind, x }) {
   let { data, now, classes, open, finish, update, tip, confirm } = ctx;
   switch (kind) {
@@ -245,131 +547,8 @@ function Panel({ ctx, kind, x }) {
       return <CourseGroupPanel ctx={ctx} x={x} />;
     case "groupEdit":
       return <GroupForm ctx={ctx} x={x} />;
-    case "event": {
-      const nameKey = courseNameKey(x);
-      const xTerm = String(x.term || "");
-      const groupRecords = data.courses.filter(
-        (c) => courseNameKey(c) === nameKey && String(c.term || "") === xTerm,
-      );
-      const groupIds = groupRecords.map((r) => r.id);
-      return (
-        <>
-          <h2 className="eventTitle">
-            <i className={"courseDot c" + courseColorIndex(x)} />
-            {x.name}
-          </h2>
-          <p>
-            {x.on || x.date || "周" + " 一二三四五六日"[x.day]}　{x.start}–
-            {x.end}
-          </p>
-          <p>
-            {x.room || "教室未填"} · {x.teacher || "教师未填"}
-            {x.weeks ? " · " + x.weeks + "周" : ""}
-          </p>
-          <button className="primary" onClick={() => open("course", x)}>
-            编辑这段安排
-          </button>
-          {x.on && (
-            <div className="row">
-              <button className="soft grow" onClick={() => open("move", x)}>
-                单次调课
-              </button>
-              <button
-                className="soft grow"
-                onClick={() =>
-                  confirm("取消 " + x.on + " 这一次课？", () =>
-                    finish({ courses: adjust(data.courses, x) }, "本次已停课"),
-                  )
-                }
-              >
-                本次停课
-              </button>
-            </div>
-          )}
-          {groupRecords.length > 1 && (
-            <button
-              className="soft"
-              onClick={() =>
-                open("courseGroup", { name: x.name, term: x.term })
-              }
-            >
-              整门课管理（共 {groupRecords.length} 段）
-            </button>
-          )}
-          {x.skip?.map((d) => (
-            <button
-              key={d}
-              className="line"
-              onClick={() =>
-                finish(
-                  {
-                    courses: data.courses.map((c) =>
-                      c.id === x.id
-                        ? { ...c, skip: c.skip.filter((s) => s !== d) }
-                        : c,
-                    ),
-                  },
-                  "已恢复原课次，请单独检查补课安排",
-                )
-              }
-            >
-              {d} 已停课　恢复原课次
-            </button>
-          ))}
-          {groupRecords.length > 1 && (
-            <button
-              className="danger"
-              onClick={() =>
-                confirm(
-                  `删除「${x.name}」整门课（共 ${groupRecords.length} 段安排）？单独的补课安排将保留。`,
-                  () =>
-                    finish(
-                      {
-                        courses: data.courses.filter(
-                          (c) => !groupIds.includes(c.id),
-                        ),
-                      },
-                      "整门课已删除",
-                    ),
-                )
-              }
-            >
-              删除整门课（{groupRecords.length} 段）
-            </button>
-          )}
-          {groupRecords.length === 1 && (
-            <button
-              className="danger"
-              onClick={() =>
-                confirm("确定删除这门课程？", () =>
-                  finish(
-                    { courses: data.courses.filter((c) => c.id !== x.id) },
-                    "课程已删除",
-                  ),
-                )
-              }
-            >
-              删除课程
-            </button>
-          )}
-          {x.date && groupRecords.length > 1 && (
-            <button
-              className="linkBtn dangerLink"
-              onClick={() =>
-                confirm("仅删除这次单次调课安排？", () =>
-                  finish(
-                    { courses: data.courses.filter((c) => c.id !== x.id) },
-                    "已删除这次单次安排",
-                  ),
-                )
-              }
-            >
-              仅删除这次单次安排
-            </button>
-          )}
-        </>
-      );
-    }
+    case "event":
+      return <CourseDetailPanel ctx={ctx} x={x} />;
     case "parcels":
       return <ParcelsPanel ctx={ctx} />;
     case "parcel":
@@ -751,8 +930,8 @@ function App({ seed }) {
     push([]);
     tip(message);
   }
-  function go(i) {
-    if (i === 1) select(today);
+  function go(i, date) {
+    if (i === 1) select(date || today);
     tab(i);
     window.scrollTo(0, 0);
   }

@@ -117,7 +117,7 @@ export function Empty({ icon: Icon, title, desc, children }) {
   );
 }
 
-export function CourseRow({ ctx, c }) {
+export function CourseRow({ ctx, c, onOpen }) {
   return (
     <button
       className={[
@@ -127,7 +127,7 @@ export function CourseRow({ ctx, c }) {
       ]
         .filter(Boolean)
         .join(" ")}
-      onClick={() => ctx.open("event", c)}
+      onClick={() => (onOpen ? onOpen(c) : ctx.open("event", c))}
     >
       <span className="lessonTime">
         <b>{c.start}</b>
@@ -315,7 +315,7 @@ export function Home({ ctx }) {
         className={"nextCard" + (next ? "" : " empty")}
         onClick={() =>
           next
-            ? open("event", next)
+            ? go(1, next.on)
             : data.courses.length
               ? go(1)
               : open("import")
@@ -354,7 +354,7 @@ export function Home({ ctx }) {
                 {nextDay} · {md(next.on)}
               </span>
               <span>
-                查看详情 <ArrowRight size={14} />
+                查看课表 <ArrowRight size={14} />
               </span>
             </div>
           </>
@@ -411,7 +411,7 @@ export function Home({ ctx }) {
           <Head>进行中</Head>
           <div className="card">
             {current && (
-              <button className="line" onClick={() => open("event", current)}>
+              <button className="line" onClick={() => go(1, current.on)}>
                 <BookOpenText size={18} />
                 <span className="grow">
                   {current.name}
@@ -447,7 +447,12 @@ export function Home({ ctx }) {
           </Head>
           <div className="card todayMore">
             {laterToday.map((c) => (
-              <CourseRow ctx={ctx} c={c} key={c.id + c.on} />
+              <CourseRow
+                ctx={ctx}
+                c={c}
+                key={c.id + c.on}
+                onOpen={(ev) => go(1, ev.on)}
+              />
             ))}
           </div>
         </>
