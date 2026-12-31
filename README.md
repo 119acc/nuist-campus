@@ -30,6 +30,8 @@
 
 ## 安装包说明
 
+**直接下载安装**：前往 [**GitHub Releases（最新版本）**](https://github.com/119acc/nuist-campus/releases/latest) 下载已签名的 APK，按下表选择对应签名版本。
+
 仓库本地构建后会生成两个签名不同的安装包，请按你手机当前安装的版本选择：
 
 | 文件 | 签名 | 适用场景 |
