@@ -6,12 +6,15 @@ import {
   Search,
   ChevronRight,
   Megaphone,
+  Bell,
 } from "lucide-react";
 import {
   CAMPUS_LINKS,
   NOTICE_CATEGORIES,
   OFFICIAL,
   fetchNotices,
+  noticeDeadlineLikely,
+  noticeFocus,
 } from "./official";
 import { Head, LinkIcon } from "./pages";
 
@@ -22,6 +25,7 @@ export default function Campus({ ctx }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [focusOnly, setFocusOnly] = useState(false);
   const [q, setQ] = useState("");
   const request = useRef(0);
   const cache = ctx.data.noticeCache?.[category];
@@ -58,7 +62,7 @@ export default function Campus({ ctx }) {
     return () => clearInterval(timer);
   }, [category, ctx.data.noticeCache]);
 
-  const shown = useMemo(() => {
+  const matched = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (!text) return items;
     return items.filter((item) =>
@@ -68,6 +72,14 @@ export default function Campus({ ctx }) {
         .includes(text),
     );
   }, [items, q]);
+  const focusCount = useMemo(
+    () => items.filter((item) => noticeFocus(item)).length,
+    [items],
+  );
+  const shown = useMemo(
+    () => (focusOnly ? matched.filter((item) => noticeFocus(item)) : matched),
+    [matched, focusOnly],
+  );
   const visible = shown.slice(0, expanded ? shown.length : 8);
   const mapLink = CAMPUS_LINKS.find((item) => item.id === "map");
 
@@ -124,11 +136,29 @@ export default function Campus({ ctx }) {
             role="tab"
             aria-selected={category === c.id}
             className={category === c.id ? "active" : ""}
-            onClick={() => setCategory(c.id)}
+            onClick={() => {
+              setCategory(c.id);
+              setFocusOnly(false);
+            }}
           >
             {c.label}
           </button>
         ))}
+      </div>
+      <div className="noticeFocusRow">
+        <button
+          type="button"
+          className={"focusToggle" + (focusOnly ? " active" : "")}
+          onClick={() => {
+            setFocusOnly(!focusOnly);
+            setExpanded(false);
+          }}
+        >
+          <Bell size={14} />
+          只看重点
+          {focusCount > 0 && <span>{focusCount}</span>}
+        </button>
+        <small>假期、校历、教学考试及报名 / 评教 / 选课等通知</small>
       </div>
       <label className="search">
         <Search size={18} />
@@ -159,35 +189,58 @@ export default function Campus({ ctx }) {
           暂时没有读取到通知
         </div>
       )}
+      {!loading && items.length > 0 && !shown.length && (
+        <div className="card blank">
+          <Megaphone size={18} />
+          {focusOnly ? "当前筛选下没有重点通知" : "没有匹配的通知"}
+        </div>
+      )}
       {visible.length > 0 && (
         <div className="card noticeList">
-          {visible.map((item) => (
-            <button
-              key={item.id}
-              className="noticeItem"
-              onClick={() => {
-                ctx.log({
-                  kind: "notice",
-                  id: item.id,
-                  title: item.title,
-                  at: Date.now(),
-                });
-                ctx.openOfficial(item.url, item.title);
-              }}
-            >
-              <span className="noticeMeta">
-                <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
-                  {item.tag || item.category || "通知"}
-                </em>
-                <small>
-                  {item.date}
-                  {item.org ? " · " + item.org : ""}
-                </small>
-              </span>
-              <b>{item.title}</b>
-              <ChevronRight size={16} />
-            </button>
-          ))}
+          {visible.map((item) => {
+            const deadline = noticeDeadlineLikely(item.title);
+            const canRemind = noticeFocus(item);
+            return (
+              <div key={item.id} className="noticeItem">
+                <button
+                  className="noticeMain"
+                  onClick={() => {
+                    ctx.log({
+                      kind: "notice",
+                      id: item.id,
+                      title: item.title,
+                      at: Date.now(),
+                    });
+                    ctx.openOfficial(item.url, item.title);
+                  }}
+                >
+                  <span className="noticeMeta">
+                    <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
+                      {item.tag || item.category || "通知"}
+                    </em>
+                    {deadline && <em className="tag due">时间节点</em>}
+                    <small>
+                      {item.date}
+                      {item.org ? " · " + item.org : ""}
+                    </small>
+                  </span>
+                  <b>{item.title}</b>
+                  <ChevronRight size={16} />
+                </button>
+                {canRemind && (
+                  <button
+                    type="button"
+                    className="noticeRemindBtn"
+                    aria-label={"为通知设置提醒：" + item.title}
+                    onClick={() => ctx.open("noticeRemind", item)}
+                  >
+                    <Bell size={13} />
+                    设提醒
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       {shown.length > 8 && (
@@ -199,7 +252,7 @@ export default function Campus({ ctx }) {
         </button>
       )}
       <small className="noticeFoot">
-        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。官方服务与生活入口在「我的」。
+        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。重点通知可点「设提醒」添加本机提醒；官方服务与生活入口在「我的」。
       </small>
       <footer>校园地图与通知均来自南信大官方公开页面</footer>
     </>

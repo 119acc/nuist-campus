@@ -149,6 +149,7 @@ export const initial = () => ({
   courses: [],
   parcels: [],
   tasks: [],
+  noticeReminders: [],
   history: [],
   uses: {},
   theme: "auto",

@@ -28,6 +28,7 @@ export function makeBackup(data, now = new Date()) {
       courses: data.courses || [],
       parcels: data.parcels || [],
       tasks: data.tasks || [],
+      noticeReminders: data.noticeReminders || [],
       history: data.history || [],
       uses: data.uses || {},
       theme: data.theme || "auto",
@@ -62,6 +63,26 @@ export function parseBackup(text) {
   const tasks = Array.isArray(src.tasks)
     ? src.tasks.filter((t) => t && typeof t === "object").slice(0, 500)
     : [];
+  const noticeReminders = Array.isArray(src.noticeReminders)
+    ? src.noticeReminders
+        .filter(
+          (r) =>
+            r &&
+            typeof r === "object" &&
+            typeof r.title === "string" &&
+            typeof r.url === "string" &&
+            Number.isFinite(Number(r.at)),
+        )
+        .slice(0, 200)
+        .map((r) => ({
+          id: typeof r.id === "string" ? r.id : String(r.id || r.url),
+          title: r.title,
+          url: r.url,
+          sourceDate: typeof r.sourceDate === "string" ? r.sourceDate : "",
+          at: Number(r.at),
+          createdAt: Number(r.createdAt) || 0,
+        }))
+    : [];
   const theme = ["auto", "light", "dark"].includes(src.theme)
     ? src.theme
     : "auto";
@@ -72,6 +93,7 @@ export function parseBackup(text) {
     courses,
     parcels,
     tasks,
+    noticeReminders,
     history: Array.isArray(src.history) ? src.history.slice(0, 80) : [],
     uses: src.uses && typeof src.uses === "object" ? src.uses : {},
     theme,
@@ -89,7 +111,8 @@ export function backupSummary(restored) {
     courses: uniqueCourseCount(restored.courses || []),
     records: (restored.courses || []).length,
     parcels: (restored.parcels || []).length,
-    tasks: (restored.tasks || []).length,
+    tasks:
+      (restored.tasks || []).length + (restored.noticeReminders || []).length,
   };
 }
 

@@ -3,6 +3,11 @@ export function reminders(data, all) {
     ...data.tasks
       .filter((t) => !t.done)
       .map((t) => ({ at: t.at, label: t.kind + "提醒", id: t.id })),
+    ...(data.noticeReminders || []).map((r) => ({
+      at: r.at,
+      label: "通知提醒",
+      id: r.id,
+    })),
     ...data.parcels
       .filter((p) => p.status === "待取件" && p.remind)
       .map((p) => ({ at: p.remind, label: "取件提醒", id: p.id })),

@@ -34,6 +34,7 @@ import {
   BriefcaseBusiness,
   Wifi,
   BookOpenText,
+  BookOpen,
   Info,
   GraduationCap,
   Save,
@@ -257,7 +258,10 @@ export function Home({ ctx }) {
   const current = classes.find((c) => c.at <= now && now < c.until);
   const pending = data.parcels.filter((p) => p.status === "待取件");
   const transit = data.parcels.filter((p) => p.status === "运输中").length;
-  const tasks = data.tasks.filter((t) => !t.done);
+  const tasks = [
+    ...data.tasks.filter((t) => !t.done),
+    ...(data.noticeReminders || []),
+  ].sort((a, b) => a.at - b.at);
   const laterToday =
     next && next.on === today
       ? classes.filter((c) => c.on === today && c.at > next.at)
@@ -935,6 +939,24 @@ export function Profile({ ctx }) {
             <span className="grow">
               <b>{app.label}</b>
               <small>{app.name}</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>
+
+      <Head>学习与校园信息</Head>
+      <div className="card">
+        {[
+          ["guide", "学业办事指南", "选课、缓考、成绩单、学生证等官方流程", BookOpen],
+          ["transport", "校园交通", "南苑 / 金牛湖通勤与交通调整通知", Compass],
+          ["health", "校医院与心理支持", "就医路线、心理中心与应急电话", ShieldCheck],
+        ].map(([k, s, d, Icon]) => (
+          <button key={k} className="line" onClick={() => open(k)}>
+            <Icon size={19} />
+            <span className="grow">
+              {s}
+              <small>{d}</small>
             </span>
             <ChevronRight size={16} />
           </button>

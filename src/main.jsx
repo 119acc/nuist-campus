@@ -22,6 +22,13 @@ import {
   Pencil,
 } from "lucide-react";
 import { Directory } from "./online";
+import {
+  LibraryPanel,
+  AcademicGuidePanel,
+  TransportPanel,
+  HealthPanel,
+} from "./CampusInfo";
+import { NoticeReminderPanel } from "./NoticeReminder";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
 import { mergeParcels } from "./free";
 import { activeTerm, skipRestDays } from "./api-model";
@@ -71,6 +78,11 @@ const titles = {
   groupEdit: "整门课设置",
   backup: "备份与导出",
   settings: "设置",
+  library: "图书馆助手",
+  guide: "学业办事指南",
+  transport: "校园交通",
+  health: "校医院与心理支持",
+  noticeRemind: "通知提醒",
   parcel: "添加快递",
   parcels: "快递",
   package: "包裹详情",
@@ -541,6 +553,16 @@ function Panel({ ctx, kind, x }) {
       return <BackupPanel ctx={ctx} />;
     case "settings":
       return <SettingsPanel ctx={ctx} />;
+    case "library":
+      return <LibraryPanel ctx={ctx} />;
+    case "guide":
+      return <AcademicGuidePanel ctx={ctx} />;
+    case "transport":
+      return <TransportPanel ctx={ctx} />;
+    case "health":
+      return <HealthPanel ctx={ctx} />;
+    case "noticeRemind":
+      return <NoticeReminderPanel ctx={ctx} item={x} />;
     case "manage":
       return <ManagePanel ctx={ctx} />;
     case "courseGroup":
@@ -688,6 +710,38 @@ function Panel({ ctx, kind, x }) {
                 <span>移除</span>
               </button>
             ))}
+          {(data.noticeReminders || []).map((r) => (
+            <div className="noticeReminderRow" key={r.id}>
+              <button
+                className="line grow"
+                onClick={() => ctx.openOfficial(r.url, r.title)}
+              >
+                <Bell size={18} />
+                <span className="grow">
+                  {r.title}
+                  <small>
+                    {new Date(r.at).toLocaleString()} · 通知提醒
+                  </small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+              <button
+                className="removeChip"
+                onClick={() =>
+                  finish(
+                    {
+                      noticeReminders: (data.noticeReminders || []).filter(
+                        (a) => a.id !== r.id,
+                      ),
+                    },
+                    "已移除通知提醒",
+                  )
+                }
+              >
+                移除
+              </button>
+            </div>
+          ))}
           {data.parcels
             .filter((p) => p.remind && p.status === "待取件")
             .map((p) => (
@@ -966,6 +1020,10 @@ function App({ seed }) {
     if (!item) return;
     if (item.id === "bulletin") {
       go(2);
+      return;
+    }
+    if (item.id === "library") {
+      open("library");
       return;
     }
     openOfficial(item.url, item.label, item.id);

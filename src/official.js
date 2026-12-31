@@ -18,7 +18,7 @@ export const CAMPUS_LINKS = [
   { id: "school", label: "教务系统", sub: "选课 · 成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
   { id: "portal", label: "融合门户", sub: "办事大厅", url: OFFICIAL.portal, icon: "portal", tone: "portal" },
   { id: "calendar", label: "校历", sub: "教学周 · 假期", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
-  { id: "library", label: "图书馆", sub: "馆藏 · 借阅", url: OFFICIAL.library, icon: "library", tone: "library" },
+  { id: "library", label: "图书馆", sub: "开放 · 预约 · 馆藏", url: OFFICIAL.library, icon: "library", tone: "library" },
   { id: "mail", label: "校园邮箱", sub: "学生邮箱", url: OFFICIAL.mail, icon: "mail", tone: "mail" },
   { id: "bulletin", label: "通知公告", sub: "官网信息", url: OFFICIAL.bulletin, icon: "notice", tone: "notice" },
   { id: "vpn", label: "VPN", sub: "校外访问", url: OFFICIAL.vpn, icon: "vpn", tone: "vpn" },
@@ -63,7 +63,7 @@ function decode(text) {
   });
 }
 
-function clean(html) {
+export function cleanText(html) {
   return decode(
     String(html || "")
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -81,7 +81,7 @@ const IMPORTANT_RULES = [
   ["就业", /招聘|就业|双选|宣讲|实习|岗位/],
   ["学生", /奖学金|助学金|助学|资助|评优|评奖|医保|体检|心理|宿舍|新生|军训/],
   ["活动", /活动|比赛|竞赛|讲座|志愿|社团|文化节|运动会/],
-  ["服务", /停水|停电|维修|校车|班车|食堂|图书馆|闭馆|校园网|网络|一卡通|快递/],
+  ["服务", /停水|停电|维修|校车|班车|通勤车|班次|校园公交|交通管制|食堂|图书馆|闭馆|校园网|网络|一卡通|快递/],
 ];
 
 export function noticeTag(title, category = "") {
@@ -96,6 +96,33 @@ export function noticeTag(title, category = "") {
 export function noticeImportant(title, category = "") {
   const tag = noticeTag(title, category);
   return ["假期", "校历", "教学"].includes(tag);
+}
+
+/** 标题看起来包含报名、评教、选课、考试等可能存在截止/办理时间的事项。 */
+export function noticeDeadlineLikely(title = "") {
+  const text = String(title || "");
+  if (
+    /公示|结果|名单|中标|招标|采购|会议|纪要|任免|任职|获奖|表彰|评选结果|学位授予|成立|通报/.test(
+      text,
+    )
+  )
+    return false;
+  return /截止|报名|评教|选课|退课|缓考|补考|四六级|英语四|计算机等级|等级考试|期末考试|期末考|期中|缴费|领取|打印|核对|登记|注册|试音|专业分流|转专业|辅修|推免|毕业论文|毕业设计|确认时间|提交材料|办理时间|申请流程/.test(
+    text,
+  );
+}
+
+/** 校园通知列表中的「重点」：重要类别或可能含时间节点的教务/服务通知。 */
+export function noticeFocus(item) {
+  const title = String(item?.title || "");
+  if (noticeDeadlineLikely(title)) return true;
+  const tag = noticeTag(title, item?.category || "");
+  if (tag === "假期" || tag === "校历") return true;
+  if (tag === "教学")
+    return /考试|补考|缓考|四六级|英语四|计算机等级|评教|选课|退课|转专业|辅修|推免|毕业论文|毕业设计|学业预警|成绩|注册|报到|开学/.test(
+      title,
+    );
+  return false;
 }
 
 function categoryFromPath(path = "") {
@@ -123,7 +150,7 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
     const href = /\bhref="([^"]+)"/i.exec(attrs)?.[1];
     if (!href || /^javascript:/i.test(href)) continue;
     const attrTitle = /\btitle="([^"]*)"/i.exec(attrs)?.[1];
-    const title = clean(attrTitle || titleBlock[2]);
+    const title = cleanText(attrTitle || titleBlock[2]);
     if (!title) continue;
     let url;
     try {
@@ -134,7 +161,7 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
     if (seen.has(url)) continue;
     seen.add(url);
     const category =
-      clean(
+      cleanText(
         /<span[^>]*class="wjj"[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i.exec(
           block,
         )?.[1],
@@ -143,7 +170,7 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
       /<span[^>]*class="news_date"[^>]*>[\s\S]*?(\d{4}-\d{2}-\d{2})/i.exec(
         block,
       )?.[1] || "";
-    const org = clean(
+    const org = cleanText(
       /<span[^>]*class="news_org"[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i.exec(
         block,
       )?.[1],
@@ -158,6 +185,7 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
       org,
       tag,
       important: noticeImportant(title, category),
+      deadlineLikely: noticeDeadlineLikely(title),
       source: path || "index.htm",
     });
   }
@@ -244,12 +272,36 @@ export function fetchNotices(categoryId = "student") {
     return merged
       .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
       .sort((a, b) => {
-        if (a.important !== b.important) return a.important ? -1 : 1;
+        const pa = noticeFocus(a) ? 1 : 0;
+        const pb = noticeFocus(b) ? 1 : 0;
+        if (pa !== pb) return pb - pa;
         return (b.date || "").localeCompare(a.date || "");
       });
   })().finally(() => inflight.delete(category.id));
   inflight.set(category.id, job);
   return job;
+}
+
+/** 从官网通知详情页 HTML 中提取正文纯文本（去掉导航、脚本与页脚等噪声）。 */
+export function extractNoticeText(html) {
+  let raw = String(html || "");
+  const start = raw.search(/id=["']vsb_content["']/i);
+  if (start >= 0) {
+    raw = raw.slice(start);
+    const stop = raw.search(
+      /<(?:div|section)[^>]+class=["'][^"']*(?:foot|footer|bottom|related|share|print)[^"']*["']/i,
+    );
+    if (stop > 0) raw = raw.slice(0, stop);
+  }
+  return cleanText(raw);
+}
+
+/** 读取通知详情并返回正文文本；网络失败时抛出错误，由界面回退为手动选择提醒时间。 */
+export async function fetchNoticeDetail(url) {
+  const html = await fetchHtml(url);
+  const text = extractNoticeText(html);
+  if (!text || text.length < 20) throw Error("未能读取通知原文");
+  return text;
 }
 
 /** 生成「校园快讯」优先使用的摘要条目。 */
