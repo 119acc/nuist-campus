@@ -1802,8 +1802,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: appear 0.18s ease;
-  backdrop-filter: blur(2px);
+  animation: appear 0.16s ease;
 }
 .sheet {
   width: 100%;
@@ -1916,7 +1915,7 @@ footer {
   opacity: 0.7;
 }
 
-@keyframes appear { from { opacity: 0.15; } }
+@keyframes appear { from { opacity: 0.78; } }
 @keyframes slide { from { transform: translateY(16%); opacity: 0.5; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 1s linear infinite; }
@@ -2516,27 +2515,14 @@ footer {
    ============================================================ */
 
 /* —— 全局动效基座 —— */
-.pageMain { animation: pageEnter 0.34s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
-@keyframes pageEnter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes cardRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.pageMain .nextCard { animation: cardRise 0.38s 0.03s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pageMain .weekPulseCard { animation: cardRise 0.4s 0.07s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pageMain .calendarCard { animation: cardRise 0.4s 0.11s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pageMain .parcelCard { animation: cardRise 0.4s 0.15s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.serviceGrid button { animation: cardRise 0.34s both; }
-.serviceGrid button:nth-child(2) { animation-delay: 0.025s; }
-.serviceGrid button:nth-child(3) { animation-delay: 0.05s; }
-.serviceGrid button:nth-child(4) { animation-delay: 0.075s; }
-.serviceGrid button:nth-child(5) { animation-delay: 0.1s; }
-.serviceGrid button:nth-child(6) { animation-delay: 0.125s; }
-.serviceGrid button:nth-child(7) { animation-delay: 0.15s; }
-.serviceGrid button:nth-child(8) { animation-delay: 0.175s; }
+.pageMain { animation: none; }
+.pageMain button { touch-action: manipulation; }
 
-.scrim { backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: scrimIn 0.2s ease-out; }
+.scrim { animation: scrimIn 0.16s ease-out; }
 .sheet {
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -14px 40px rgba(15, 30, 23, 0.2);
-  animation: sheetUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sheetGrabber {
   display: block;
@@ -2549,7 +2535,7 @@ footer {
 }
 .sheet .bar { padding-top: 12px; }
 @keyframes scrimIn { from { opacity: 0; } }
-@keyframes sheetUp { from { transform: translateY(32%); opacity: 0.55; } to { transform: none; opacity: 1; } }
+@keyframes sheetUp { from { transform: translateY(22px); opacity: 0.85; } to { transform: none; opacity: 1; } }
 
 .toast {
   display: flex;
@@ -2686,10 +2672,10 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .ttWeek span svg { color: var(--muted); transition: transform 0.2s; }
 .ttWeek:active span svg { transform: translateY(2px); }
 .ttSlideInner, .dayViewWrap { will-change: transform; touch-action: pan-y; }
-.ttSlideInner.slideNext, .dayViewWrap.slideNext { animation: weekNext 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-.ttSlideInner.slidePrev, .dayViewWrap.slidePrev { animation: weekPrev 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes weekNext { from { opacity: 0.35; transform: translateX(30px); } to { opacity: 1; transform: none; } }
-@keyframes weekPrev { from { opacity: 0.35; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+.ttSlideInner.slideNext, .dayViewWrap.slideNext { animation: weekNext 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.ttSlideInner.slidePrev, .dayViewWrap.slidePrev { animation: weekPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes weekNext { from { opacity: 0.8; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes weekPrev { from { opacity: 0.8; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
 .ttCourse {
   transition: transform 0.16s ease, filter 0.2s ease, box-shadow 0.2s ease;
   background: linear-gradient(155deg, color-mix(in srgb, var(--course-bg) 88%, white) 0%, var(--course-bg) 100%);
@@ -3077,3 +3063,106 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   .dayEventTime { width: 48px; }
   .noticeActionGrid .soft { font-size: 11.5px; }
 }
+
+
+/* —— v1.4.1 服务与学业指南规整：清晰徽标、流程卡、PDF 原件下载 —— */
+.guideList .guideItem { align-items: center; gap: 10px; }
+.guideList .guideItem .grow { min-width: 0; }
+.guideBadge {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.guideBadge.gb-flow { background: var(--pine-soft); color: var(--pine); }
+.guideBadge.gb-qa { background: var(--blue-soft); color: var(--blue); }
+.guideBadge.gb-link { background: var(--surface-2); color: var(--muted); }
+.guideBadge.gb-hot { background: var(--clay-soft); color: var(--clay); }
+.guidePdfList { padding: 4px 14px; }
+.pdfFileRow { display: flex; align-items: center; gap: 11px; padding: 12px 0; }
+.pdfFileRow + .pdfFileRow { border-top: 1px solid var(--line); }
+.pdfFileIcon {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+.pdfFileRow .grow { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pdfFileRow b { font-size: 14px; line-height: 1.3; }
+.pdfFileRow small { font-size: 11.5px; color: var(--muted); }
+.guidePdfBtn { flex: none; min-height: 34px; padding: 6px 11px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; width: auto !important; }
+
+.guideDetail { display: flex; flex-direction: column; gap: 12px; }
+.guideDetailHead { display: flex; align-items: center; gap: 8px; }
+.guideDetailHead .manageHint { margin: 0; }
+.guideDetailTitle { margin: 0; font-size: 19px; line-height: 1.35; }
+.guideSummaryCard {
+  background: var(--pine-soft);
+  border-radius: 16px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.guideSummaryCard b { font-size: 12px; color: var(--pine); }
+.guideSummaryCard p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+.guideSectionBlock h4 { margin: 2px 0 10px; font-size: 14px; }
+.guideSteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.guideSteps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; }
+.guideStepNum {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.guideTips {
+  background: var(--clay-soft);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.guideTipsHead { display: flex; align-items: center; gap: 6px; color: var(--clay); font-size: 13px; }
+.guideTips p { margin: 0; font-size: 13px; line-height: 1.55; }
+.guideTips p::before { content: "· "; font-weight: 800; color: var(--clay); }
+.guideMetaCard { background: var(--surface-2); border-radius: 14px; padding: 11px 13px; display: flex; flex-direction: column; gap: 9px; }
+.guideMetaRow { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.guideMetaRow svg { flex: none; margin-top: 2px; color: var(--pine); }
+.guideCopyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: var(--pine);
+}
+.guideActions { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }
+.guideActions .soft { justify-content: center; display: flex; align-items: center; gap: 5px; width: 100%; }
+.guideActionRow { display: flex; gap: 9px; }
+.guideActionRow .grow { min-width: 0; }
+.lifeAppPanel { display: flex; flex-direction: column; gap: 12px; }
+.lifeAppPanel > p { margin: 0; font-size: 13.5px; line-height: 1.6; }
+.lifeAppHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lifeAppHead b { font-size: 18px; }

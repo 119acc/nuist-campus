@@ -10,15 +10,15 @@ export const OFFICIAL = {
   library: "https://lib.nuist.edu.cn/",
   mail: "https://mail.nuist.edu.cn/",
   vpn: "https://client.vpn.nuist.edu.cn/enlink/sso/login",
-  jobs: "https://nuist.91job.org.cn/",
+  jobs: "https://nuist.91job.org.cn/sub-station/home/10300",
 };
 
 export const CAMPUS_LINKS = [
   { id: "map", label: "校园地图", sub: "3D 校园 GIS", url: OFFICIAL.map, icon: "map", tone: "map" },
-  { id: "school", label: "教务系统", sub: "选课成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
+  { id: "school", label: "教务系统", sub: "选课与成绩", url: OFFICIAL.jwxt, icon: "school", tone: "school" },
   { id: "portal", label: "融合门户", sub: "办事大厅", url: OFFICIAL.portal, icon: "portal", tone: "portal" },
-  { id: "calendar", label: "校历", sub: "教学周", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
-  { id: "library", label: "图书馆", sub: "开放预约", url: OFFICIAL.library, icon: "library", tone: "library" },
+  { id: "calendar", label: "校历", sub: "学期与休课", url: OFFICIAL.calendar, icon: "calendar", tone: "calendar" },
+  { id: "library", label: "图书馆", sub: "开放与馆藏", url: OFFICIAL.library, icon: "library", tone: "library" },
   { id: "mail", label: "校园邮箱", sub: "学生邮箱", url: OFFICIAL.mail, icon: "mail", tone: "mail" },
   { id: "bulletin", label: "通知公告", sub: "官网信息", url: OFFICIAL.bulletin, icon: "notice", tone: "notice" },
   { id: "vpn", label: "VPN", sub: "校外访问", url: OFFICIAL.vpn, icon: "vpn", tone: "vpn" },

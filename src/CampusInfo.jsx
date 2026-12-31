@@ -8,15 +8,24 @@ import {
   MapPin,
   Info,
   ShieldCheck,
+  Download,
+  Copy,
+  X,
+  AlertCircle,
 } from "lucide-react";
 import {
   LIBRARY_INFO,
-  ACADEMIC_GUIDE_GROUPS,
   TRANSPORT_ROUTES,
   HEALTH_INFO,
   libraryStatus,
   filterTrafficNotices,
 } from "./campus-info";
+import {
+  ACADEMIC_SECTIONS,
+  OFFICIAL_PDFS,
+  filterGuideSections,
+  getGuideItem,
+} from "./academic-guide";
 import { fetchNotices } from "./official";
 
 /** 图书馆助手：开放状态、楼层分布、IC 预约规则与官网入口。 */
@@ -124,33 +133,71 @@ export function LibraryPanel({ ctx }) {
   );
 }
 
-/** 学业办事指南：搜索并跳转教务处官方指南与流程。 */
+let lastGuideQuery = "";
+
+/** 学业办事指南：流程与问答直接在 App 内阅读，PDF 原件仅作可选下载。 */
 export function AcademicGuidePanel({ ctx }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(lastGuideQuery);
+  function changeQuery(v) {
+    lastGuideQuery = v;
+    setQ(v);
+  }
+  const sections = filterGuideSections(ACADEMIC_SECTIONS, q);
   const query = q.trim().toLowerCase();
-  const groups = ACADEMIC_GUIDE_GROUPS.map((g) => ({
-    ...g,
-    items: g.items.filter(
-      (i) =>
-        !query ||
-        (i.title + " " + i.desc).toLowerCase().includes(query),
-    ),
-  })).filter((g) => g.items.length);
+  const pdfs = OFFICIAL_PDFS.filter(
+    (p) => !query || (p.title + " " + p.desc).toLowerCase().includes(query),
+  );
   return (
     <>
       <p className="manageHint">
-        整理自南信大教务处官网，点击条目查看官方原文。
+        办事步骤和常见问答已整理成文字卡片，点开直接看；需要盖章原件模板时再下载官方 PDF。
       </p>
       <label className="search">
         <Search size={18} />
         <input
-          placeholder="搜索：缓考、成绩单、学生证、选课…"
+          placeholder="搜索：缓考、绩点、成绩单、学生证…"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => changeQuery(e.target.value)}
         />
+        {q && (
+          <button
+            type="button"
+            className="searchClear"
+            aria-label="清空搜索"
+            onClick={() => changeQuery("")}
+          >
+            <X size={15} />
+          </button>
+        )}
       </label>
-      {groups.length ? (
-        groups.map((g) => (
+      {pdfs.length > 0 && (
+        <>
+          <div className="sectionMini">
+            <b>官方 PDF 原件下载</b>
+            <small>保存到系统「下载」</small>
+          </div>
+          <div className="card guidePdfList">
+            {pdfs.map((p) => (
+              <div className="pdfFileRow" key={p.id}>
+                <span className="pdfFileIcon">PDF</span>
+                <span className="grow">
+                  <b>{p.title}</b>
+                  <small>{p.meta}</small>
+                </span>
+                <button
+                  className="soft guidePdfBtn"
+                  onClick={() => ctx.downloadPdf(p.url, p.fileName)}
+                >
+                  <Download size={14} />
+                  下载
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {sections.length ? (
+        sections.map((g) => (
           <React.Fragment key={g.id}>
             <div className="sectionMini">
               <b>{g.title}</b>
@@ -160,14 +207,18 @@ export function AcademicGuidePanel({ ctx }) {
               {g.items.map((item) => (
                 <button
                   className="guideItem"
-                  key={item.url}
-                  onClick={() => ctx.openOfficial(item.url, item.title)}
+                  key={item.id}
+                  onClick={() =>
+                    item.kind === "link"
+                      ? ctx.openOfficial(item.url, item.title)
+                      : ctx.open("guideItem", item.id)
+                  }
                 >
                   <span className="grow">
                     <b>{item.title}</b>
                     <small>{item.desc}</small>
                   </span>
-                  <ChevronRight size={16} />
+                  <em className={"guideBadge gb-" + item.kind + (item.badge === "重点" || item.badge === "提醒" ? " gb-hot" : "")}>{item.badge}</em>
                 </button>
               ))}
             </div>
@@ -176,7 +227,7 @@ export function AcademicGuidePanel({ ctx }) {
       ) : (
         <div className="card blank">
           <BookOpen size={18} />
-          没有匹配的指南
+          没有匹配的指南，试试「选课」「补考」「成绩单」
         </div>
       )}
       <button
@@ -188,12 +239,113 @@ export function AcademicGuidePanel({ ctx }) {
           )
         }
       >
-        查看教务处全部流程
+        查看教务处事务流程网页（内嵌打开）
       </button>
       <small className="manageHint">
-        官方页面可能更新或调整，具体办理要求以教务处最新通知为准。
+        内容整理自教务处公开手册与流程原件，具体办理要求以教务处及学院最新通知为准。
       </small>
     </>
+  );
+}
+
+/** 单条学业流程 / 问答详情：先看整理好的步骤与避坑提醒，底部收纳原件下载与官方网页入口。 */
+export function GuideItemPanel({ ctx, id }) {
+  const item = getGuideItem(id);
+  if (!item) return <p className="manageHint">条目不存在或已调整。</p>;
+  const plainText = [
+    item.title,
+    item.summary,
+    ...(item.steps ? ["办理步骤：", ...item.steps.map((s, i) => `${i + 1}. ${s}`)] : []),
+    ...(item.tips ? ["注意事项：", ...item.tips.map((t) => `· ${t}`)] : []),
+    item.place ? "办理地点：" + item.place : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <div className="guideDetail">
+      <div className="guideDetailHead">
+        <em className={"guideBadge gb-" + item.kind + (item.badge === "重点" || item.badge === "提醒" ? " gb-hot" : "")}>{item.badge}</em>
+        <span className="manageHint">{item.section || (item.kind === "flow" ? "办事流程" : "学业问答")}</span>
+      </div>
+      <h3 className="guideDetailTitle">{item.title}</h3>
+      {item.summary && (
+        <div className="guideSummaryCard">
+          <b>一句话结论</b>
+          <p>{item.summary}</p>
+        </div>
+      )}
+      {item.steps?.length > 0 && (
+        <div className="guideSectionBlock">
+          <h4>办理步骤</h4>
+          <ol className="guideSteps">
+            {item.steps.map((s, i) => (
+              <li key={i}>
+                <span className="guideStepNum">{i + 1}</span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {item.tips?.length > 0 && (
+        <div className="guideTips">
+          <div className="guideTipsHead">
+            <AlertCircle size={15} />
+            <b>注意避坑</b>
+          </div>
+          {item.tips.map((t, i) => (
+            <p key={i}>{t}</p>
+          ))}
+        </div>
+      )}
+      {(item.place || item.phone) && (
+        <div className="guideMetaCard">
+          {item.place && (
+            <div className="guideMetaRow">
+              <MapPin size={15} />
+              <span>{item.place}</span>
+            </div>
+          )}
+          {item.phone && (
+            <div className="guideMetaRow">
+              <span className="grow">咨询电话：{item.phone}</span>
+              <button className="guideCopyBtn" onClick={() => ctx.copy(item.phone)}>
+                <Copy size={13} />
+                复制
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="guideActions">
+        {item.pdf?.url && (
+          <button
+            className="primary"
+            onClick={() => ctx.downloadPdf(item.pdf.url, item.pdf.name)}
+          >
+            <Download size={16} />
+            下载官方 PDF 原件
+          </button>
+        )}
+        <div className="guideActionRow">
+          {item.page && (
+            <button
+              className="soft grow"
+              onClick={() => ctx.openOfficial(item.page, item.title)}
+            >
+              查看官方发布页
+            </button>
+          )}
+          <button className="soft grow" onClick={() => ctx.copy(plainText)}>
+            <Copy size={14} />
+            复制文字版
+          </button>
+        </div>
+        <small className="manageHint">
+          官方网页统一在内嵌浏览器打开；PDF 下载后可在系统通知或「下载」文件夹打开。
+        </small>
+      </div>
+    </div>
   );
 }
 

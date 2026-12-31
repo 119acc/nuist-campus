@@ -621,7 +621,14 @@ export function Profile({ ctx }) {
             <LinkIcon kind={app.icon} tone={key} size={24} />
             <span className="grow">
               <b>{app.label}</b>
-              <small>{app.name}</small>
+              <small>
+                {app.name}
+                {ctx.installedPkgs
+                  ? ctx.installedPkgs.has(app.pkg)
+                    ? " · 已安装"
+                    : " · 未安装"
+                  : ""}
+              </small>
             </span>
             <ChevronRight size={16} />
           </button>

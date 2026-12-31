@@ -69,6 +69,18 @@ public class MainActivity extends Activity {
         host=host.toLowerCase(Locale.ROOT);
         return host.equals("nuist.edu.cn")||host.endsWith(".nuist.edu.cn");
     }
+    private static boolean isSafeWebUri(Uri u){
+        if(u==null)return false;
+        String s=u.getScheme(), h=u.getHost();
+        if(s==null||!(s.equalsIgnoreCase("http")||s.equalsIgnoreCase("https")))return false;
+        if(h==null||h.isEmpty()||u.getUserInfo()!=null)return false;
+        int p=u.getPort();
+        return p==-1||(s.equalsIgnoreCase("http")&&p==80)||(s.equalsIgnoreCase("https")&&p==443);
+    }
+    private static boolean isDownloadUrl(Uri u){
+        if(u==null||u.getPath()==null)return false;
+        return u.getPath().toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|apk|mp4|mp3)$");
+    }
     void external(Uri uri){
         if(uri==null)return;
         String scheme=uri.getScheme();
@@ -211,6 +223,7 @@ public class MainActivity extends Activity {
         eduRoot=new android.widget.LinearLayout(this);
         eduRoot.setOrientation(android.widget.LinearLayout.VERTICAL);
         eduRoot.setBackgroundColor(0xfff4f0e6);
+        eduRoot.setBackgroundColor(0xfff4f0e6);
 
         android.widget.LinearLayout bar=new android.widget.LinearLayout(this);
         bar.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -264,6 +277,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(eduWeb,true);
         eduWeb.addJavascriptInterface(new SgBridge(),"NativeBridge");
+        eduWeb.setDownloadListener((url,ua,contentDisposition,mimetype,length)->doDownload(url,contentDisposition,mimetype,null));
         eduWeb.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 Uri u=req.getUrl();
@@ -312,6 +326,7 @@ public class MainActivity extends Activity {
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         container.bringChildToFront(eduRoot);
+        eduRoot.setAlpha(0f);eduRoot.animate().alpha(1f).setDuration(140).start();
         eduWeb.loadUrl("https://jwxt.nuist.edu.cn/");
     }
     private void closeEdu(String message){
@@ -339,10 +354,17 @@ public class MainActivity extends Activity {
     }
     private void openSite(final String rawUrl,String title){
         Uri u=Uri.parse(rawUrl==null?"":rawUrl);
-        if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!nuistHost(u.getHost())){
+        if(!isSafeWebUri(u)){
             external(u);return;
         }
-        if(siteRoot!=null)closeSite();
+        if(siteRoot!=null&&siteWeb!=null){
+            siteCurrentUrl=rawUrl;
+            if(title!=null&&title.trim().length()>0&&siteTitleView!=null){
+                String clean=title.trim();siteTitleView.setText(clean.length()>48?clean.substring(0,48):clean);
+            }
+            siteWeb.loadUrl(rawUrl);
+            return;
+        }
         applyBars(barsDark,true);
         final boolean dark=barsDark;
         final int dp=(int)(getResources().getDisplayMetrics().density+0.5f);
@@ -354,7 +376,7 @@ public class MainActivity extends Activity {
         siteCurrentUrl=rawUrl;
 
         siteRoot=new android.widget.FrameLayout(this);
-        siteRoot.setBackgroundColor(0xffffffff);
+        siteRoot.setBackgroundColor(dark?0xff141a17:0xffffffff);
         android.widget.LinearLayout col=new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
 
@@ -431,7 +453,7 @@ public class MainActivity extends Activity {
         col.addView(siteErrorBar);
 
         final WebView w=new WebView(this);siteWeb=w;
-        w.setBackgroundColor(0xffffffff);
+        w.setBackgroundColor(dark?0xff141a17:0xffffffff);
         WebSettings ws=w.getSettings();
         ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
@@ -443,9 +465,12 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(w,true);
         w.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
-                Uri x=req.getUrl();String scheme=x.getScheme(),host=x.getHost();
-                if(("https".equals(scheme)||"http".equals(scheme))&&nuistHost(host)){siteCurrentUrl=x.toString();return false;}
-                external(x);return true;
+                Uri x=req.getUrl();String scheme=x.getScheme()==null?"":x.getScheme().toLowerCase(Locale.ROOT);
+                if(scheme.equals("http")||scheme.equals("https")){
+                    if(isDownloadUrl(x)){doDownload(x.toString(),null,null,null);return true;}
+                    siteCurrentUrl=x.toString();return false;
+                }
+                handleSpecialScheme(x);return true;
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap favicon){
                 if(siteWeb!=v)return;
@@ -487,6 +512,7 @@ public class MainActivity extends Activity {
                 catch(Exception e){upload=null;return false;}
             }
         });
+        w.setDownloadListener((url,ua,contentDisposition,mimetype,length)->doDownload(url,contentDisposition,mimetype,null));
         col.addView(w,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,0,1));
         siteRoot.addView(col,new android.widget.FrameLayout.LayoutParams(
@@ -496,7 +522,129 @@ public class MainActivity extends Activity {
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         container.bringChildToFront(siteRoot);
+        siteRoot.setAlpha(0f);siteRoot.animate().alpha(1f).setDuration(140).start();
         w.loadUrl(rawUrl);
+    }
+    private void handleSpecialScheme(Uri x){
+        if(x==null)return;
+        String s=x.getScheme()==null?"":x.getScheme().toLowerCase(Locale.ROOT);
+        if(s.equals("tel")||s.equals("mailto")||s.equals("sms")){external(x);return;}
+        try{
+            Intent it;
+            if(s.equals("intent")){it=Intent.parseUri(x.toString(),Intent.URI_INTENT_SCHEME);it.addCategory(Intent.CATEGORY_BROWSABLE);it.setComponent(null);it.setSelector(null);}
+            else if(s.equals("market")){it=new Intent(Intent.ACTION_VIEW,x);}
+            else{Toast.makeText(this,"请通过对应 App 打开此链接",0).show();return;}
+            if(getPackageManager().resolveActivity(it,0)!=null){startActivity(it);return;}
+        }catch(Exception ignored){}
+        Toast.makeText(this,"未找到可处理该链接的应用",0).show();
+    }
+    private volatile long lastDownloadIdSeq=0;
+    private void doDownload(String url,String contentDisposition,String mime,String preferredName){
+        Uri u=Uri.parse(url==null?"":url);
+        if(!isSafeWebUri(u)){Toast.makeText(this,"下载地址无效",0).show();return;}
+        String raw=(preferredName!=null&&!preferredName.trim().isEmpty())?preferredName:URLUtil.guessFileName(url,contentDisposition,mime);
+        String safe=raw.replaceAll("[\\\\/:*?\"<>|\\r\\n]","_").replaceAll("^\\.+","").trim();
+        if(safe.isEmpty())safe="campus-file";
+        if(safe.length()>110)safe=safe.substring(0,110);
+        String mimeGuess=mime;
+        if(mimeGuess==null||mimeGuess.isEmpty()){
+            mimeGuess=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                android.webkit.MimeTypeMap.getFileExtensionFromUrl(url==null?"":url).toLowerCase(Locale.ROOT));
+        }
+        final String finalName=safe;
+        final String finalMime=(mimeGuess!=null&&!mimeGuess.isEmpty())?mimeGuess:"application/octet-stream";
+        final String cookieHdr;
+        String ck=null;
+        try{ck=CookieManager.getInstance().getCookie(url);}catch(Exception ignored){}
+        cookieHdr=ck;
+        Toast.makeText(this,"开始下载「"+finalName+"」…",Toast.LENGTH_SHORT).show();
+        fetchPool.execute(()->{
+            try{
+                Uri savedUri=null;
+                String shownName=finalName;
+                if(Build.VERSION.SDK_INT>=29){
+                    android.content.ContentValues cv=new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,finalName);
+                    cv.put(android.provider.MediaStore.Downloads.MIME_TYPE,finalMime);
+                    cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS);
+                    cv.put(android.provider.MediaStore.Downloads.IS_PENDING,1);
+                    savedUri=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+                    if(savedUri==null)throw new IOException("无法创建下载文件");
+                    try{
+                        writeHttpToStream(url,cookieHdr,getContentResolver().openOutputStream(savedUri));
+                        cv.clear();cv.put(android.provider.MediaStore.Downloads.IS_PENDING,0);
+                        getContentResolver().update(savedUri,cv,null,null);
+                    }catch(Exception ex){
+                        getContentResolver().delete(savedUri,null,null);
+                        throw ex;
+                    }
+                }else{
+                    java.io.File dir=getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    if(dir==null)dir=getFilesDir();
+                    java.io.File outFile=new java.io.File(dir,finalName);
+                    try(java.io.FileOutputStream fos=new java.io.FileOutputStream(outFile)){writeHttpToStream(url,cookieHdr,fos);}
+                    try{android.media.MediaScannerConnection.scanFile(this,new String[]{outFile.getAbsolutePath()},new String[]{finalMime},null);}catch(Exception ignored){}
+                }
+                final Uri openUri=savedUri;
+                runOnUiThread(()->{
+                    Toast.makeText(this,"下载完成："+finalName+"（已保存到「下载」文件夹）",Toast.LENGTH_LONG).show();
+                    try{
+                        NotificationManager nm=getSystemService(NotificationManager.class);
+                        if(nm!=null&&nm.areNotificationsEnabled()){
+                            Intent view=new Intent(Intent.ACTION_VIEW,openUri).setDataAndType(openUri,finalMime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+                            PendingIntent pi=PendingIntent.getActivity(this,(int)(++lastDownloadIdSeq)+6000,view,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+                            Notification n=new Notification.Builder(this,"campus")
+                                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                                .setContentTitle("下载完成 · 信大校园")
+                                .setContentText(finalName+" · 点击查看")
+                                .setAutoCancel(true).setContentIntent(pi).build();
+                            nm.notify((int)(System.currentTimeMillis()%1000000)+20000,n);
+                        }
+                    }catch(Exception ignored){}
+                });
+            }catch(Exception e){
+                android.util.Log.w("CampusDownload","download failed: "+e.getMessage());
+                runOnUiThread(()->Toast.makeText(MainActivity.this,"下载失败（"+(e.getMessage()==null?"网络异常":e.getMessage())+"），可点工具栏「浏览器」打开下载",Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+    private void writeHttpToStream(String url,String cookie,OutputStream out)throws IOException{
+        if(out==null)throw new IOException("输出流不可用");
+        java.net.HttpURLConnection c=null;
+        try{
+            String cur=url;
+            for(int hop=0;hop<5;hop++){
+                java.net.URL u=new java.net.URL(cur);
+                c=(java.net.HttpURLConnection)u.openConnection();
+                c.setConnectTimeout(12000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent",WebSettings.getDefaultUserAgent(this));
+                if(cookie!=null&&!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
+                if(siteCurrentUrl!=null&&siteCurrentUrl.startsWith("http"))c.setRequestProperty("Referer",siteCurrentUrl);
+                int code=c.getResponseCode();
+                if(code>=300&&code<400){
+                    String loc=c.getHeaderField("Location");
+                    c.disconnect();c=null;
+                    if(loc==null)throw new IOException("重定向地址为空");
+                    cur=new java.net.URL(u,loc).toString();
+                    Uri check=Uri.parse(cur);
+                    if(!isSafeWebUri(check))throw new IOException("不安全的重定向地址");
+                    continue;
+                }
+                if(code<200||code>=300)throw new IOException("HTTP "+code);
+                try(java.io.InputStream in=c.getInputStream()){
+                    byte[] buf=new byte[16384];long total=0;int n;
+                    while((n=in.read(buf))!=-1){
+                        total+=n;
+                        if(total>50L*1024L*1024L)throw new IOException("文件超过 50MB 上限");
+                        out.write(buf,0,n);
+                    }
+                    out.flush();
+                }
+                return;
+            }
+            throw new IOException("重定向次数过多");
+        }finally{if(c!=null)c.disconnect();}
     }
     private void readSchool(){
         if(reader!=null)return;
@@ -521,22 +669,26 @@ public class MainActivity extends Activity {
             else web.postDelayed(()->pollPage(v),500);
         });
     }
+    private int lastContainerBg=-1, lastWebBg=-1;
     private void applyBars(boolean dark,boolean siteSurface){
         barsDark=dark;
         if(container==null)return;
-        container.setBackgroundColor(dark?0xff101512:0xfff4f0e6);
+        int bg=dark?0xff101512:0xfff4f0e6;
+        if(lastContainerBg!=bg){container.setBackgroundColor(bg);lastContainerBg=bg;}
         Window win=getWindow();
-        int statusColor=siteSurface?(dark?0xff18211d:0xfffffdf7):(dark?0xff101512:0xfff4f0e6);
-        int navColor=dark?0xff101512:0xfff4f0e6;
-        win.setStatusBarColor(statusColor);
-        win.setNavigationBarColor(navColor);
+        int statusColor=siteSurface?(dark?0xff18211d:0xfffffdf7):bg;
+        if(win.getStatusBarColor()!=statusColor)win.setStatusBarColor(statusColor);
+        if(win.getNavigationBarColor()!=bg)win.setNavigationBarColor(bg);
         int lightMask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         int current=win.getDecorView().getSystemUiVisibility();
-        win.getDecorView().setSystemUiVisibility(dark?(current&~lightMask):(current|lightMask));
+        int desired=(current&~lightMask)|(dark?0:lightMask);
+        if(current!=desired)win.getDecorView().setSystemUiVisibility(desired);
         if(Build.VERSION.SDK_INT>=30&&win.getInsetsController()!=null){
             int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            win.getInsetsController().setSystemBarsAppearance(dark?0:mask,mask);
+            if((win.getInsetsController().getSystemBarsAppearance()&mask)!=(dark?0:mask))
+                win.getInsetsController().setSystemBarsAppearance(dark?0:mask,mask);
         }
+        if(web!=null&&lastWebBg!=bg){web.setBackgroundColor(bg);lastWebBg=bg;}
     }
     private void captureRouteIntent(Intent intent){
         if(intent==null)return;
@@ -614,7 +766,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean openSite(String url,String title){
             try{
                 Uri u=Uri.parse(url==null?"":url);
-                if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!nuistHost(u.getHost()))return false;
+                if(!isSafeWebUri(u))return false;
+                if(isDownloadUrl(u)){
+                    runOnUiThread(()->doDownload(url,null,null,null));
+                    return true;
+                }
                 final String safeUrl=u.toString();
                 final String safeTitle=title==null?"":(title.length()>80?title.substring(0,80):title);
                 runOnUiThread(()->MainActivity.this.openSite(safeUrl,safeTitle));
@@ -642,6 +798,31 @@ public class MainActivity extends Activity {
             if(token==null)return "";
             String text=fetchResults.remove(token);
             return text==null?"":text;
+        }
+        @JavascriptInterface public boolean downloadFile(String url,String name){
+            try{
+                Uri u=Uri.parse(url==null?"":url);
+                if(!isSafeWebUri(u))return false;
+                final String safeName=(name==null||name.trim().isEmpty())?null:name.substring(0,Math.min(110,name.length()));
+                runOnUiThread(()->doDownload(url,null,null,safeName));
+                return true;
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean openMarket(String pkg){
+            if(pkg==null||!apps.contains(pkg))return false;
+            try{
+                final Intent mi=new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+pkg)).addCategory(Intent.CATEGORY_BROWSABLE);
+                if(getPackageManager().resolveActivity(mi,0)==null)return false;
+                runOnUiThread(()->{try{startActivity(mi);}catch(Exception ignored){}});
+                return true;
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public String installedApps(){
+            StringBuilder sb=new StringBuilder();
+            for(String p:apps){
+                try{if(getPackageManager().getLaunchIntentForPackage(p)!=null){if(sb.length()>0)sb.append(' ');sb.append(p);}}catch(Exception ignored){}
+            }
+            return sb.toString();
         }
         @JavascriptInterface public boolean launch(String pkg){
             if(!apps.contains(pkg))return false;
@@ -896,7 +1077,10 @@ public class MainActivity extends Activity {
                 Uri u=req.getUrl();
                 if(u.toString().equals(origin+"/"))return false;
                 if(u.toString().equals(origin+"/courses.xlsx"))template();
-                else if(req.isForMainFrame())external(u);
+                else if(req.isForMainFrame()){
+                    if(isSafeWebUri(u)){final String target=u.toString();runOnUiThread(()->openSite(target,""));}
+                    else external(u);
+                }
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){

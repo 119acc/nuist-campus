@@ -24,6 +24,7 @@ import {
 import {
   LibraryPanel,
   AcademicGuidePanel,
+  GuideItemPanel,
   TransportPanel,
   HealthPanel,
 } from "./CampusInfo";
@@ -52,7 +53,7 @@ import {
   uniqueCourseCount,
 } from "./campus";
 import { reminders, permission, syncNative, alertNow } from "./reminders";
-import { lifeApps, launch } from "./adapters";
+import { lifeApps, launchLifeApp, openAppMarket, installedLifePackages } from "./adapters";
 import { CAMPUS_LINKS, fetchNotices } from "./official";
 import { fetchSchoolCalendar } from "./calendar-sync";
 import {
@@ -85,6 +86,8 @@ const titles = {
   settings: "设置",
   library: "图书馆助手",
   guide: "学业办事指南",
+  guideItem: "办事指南详情",
+  lifeApp: "校园生活服务",
   transport: "校园交通",
   health: "校医院与心理支持",
   noticeRemind: "通知提醒",
@@ -544,6 +547,77 @@ function CourseDetailPanel({ ctx, x }) {
   );
 }
 
+function LifeAppInfoPanel({ ctx, appKey }) {
+  const app = lifeApps[appKey];
+  if (!app) return <p className="manageHint">入口不存在。</p>;
+  function findInStore() {
+    ctx.log({
+      kind: appKey,
+      id: Date.now().toString(36),
+      title: app.label + " · " + app.name,
+      at: Date.now(),
+    });
+    const ok = openAppMarket(app.pkg);
+    ctx.dismiss();
+    if (!ok) {
+      ctx.openOfficial(
+        "https://sj.qq.com/appdetail/" + app.pkg,
+        app.name + " 官方下载页",
+      );
+      ctx.tip("当前设备未识别到系统应用商店，已改为内嵌打开下载页");
+    }
+  }
+  function openWechat() {
+    const ok = window.Connect?.launch("com.tencent.mm");
+    if (ok) {
+      ctx.dismiss();
+      ctx.tip("已打开微信，请搜索「7MA出行」小程序");
+    } else {
+      ctx.tip("未检测到已安装的微信");
+    }
+  }
+  const isMiniProgram = appKey === "bike";
+  return (
+    <div className="lifeAppPanel">
+      <div className="lifeAppHead">
+        <b>{app.name}</b>
+        <span className="pill">当前未安装</span>
+      </div>
+      <p>{app.description}</p>
+      <div className="guideSummaryCard">
+        <b>{isMiniProgram ? "使用微信小程序" : "为什么不直接跳网页下载？"}</b>
+        <p>
+          {isMiniProgram
+            ? "「7MA 出行」通过微信小程序提供骑行服务，不需要单独安装 App。"
+            : "饮水洗浴、洗衣与支付都依赖官方 App 内的账号和设备连接，下载请在手机自带应用商店完成，不在网页里绕弯。"}
+        </p>
+      </div>
+      <div className="guideActions">
+        {isMiniProgram ? (
+          <>
+            <button className="primary" onClick={openWechat}>
+              打开微信
+            </button>
+            <button className="soft" onClick={findInStore}>
+              未安装微信？在应用商店查找微信
+            </button>
+          </>
+        ) : (
+          <button className="primary" onClick={findInStore}>
+            在手机应用商店中查找「{app.name}」
+          </button>
+        )}
+        <button className="soft" onClick={() => ctx.dismiss()}>
+          暂不打开
+        </button>
+        <small className="manageHint">
+          应用商店调用的是手机自带商店应用（不跳浏览器）；仅当设备未内置商店时，回退到内嵌官方下载页。
+        </small>
+      </div>
+    </div>
+  );
+}
+
 function Panel({ ctx, kind, x }) {
   let { data, now, classes, open, finish, update, tip, confirm } = ctx;
   switch (kind) {
@@ -562,6 +636,10 @@ function Panel({ ctx, kind, x }) {
       return <LibraryPanel ctx={ctx} />;
     case "guide":
       return <AcademicGuidePanel ctx={ctx} />;
+    case "guideItem":
+      return <GuideItemPanel ctx={ctx} id={x} />;
+    case "lifeApp":
+      return <LifeAppInfoPanel ctx={ctx} appKey={x} />;
     case "transport":
       return <TransportPanel ctx={ctx} />;
     case "health":
@@ -747,6 +825,10 @@ function App({ seed }) {
     [toast, tell] = useState(""),
     [keyboard, setKeyboard] = useState(false),
     [failed, fail] = useState(false);
+  const [installedPkgs, setInstalledPkgs] = useState(() => installedLifePackages());
+  useEffect(() => {
+    if (page === 3) setInstalledPkgs(installedLifePackages());
+  }, [page]);
   let timer = useRef(),
     last = useRef(Date.now()),
     calendarFetch = useRef(null),
@@ -910,6 +992,7 @@ function App({ seed }) {
     });
   }
   function openOfficial(url, title, kind = "link") {
+    if (typeof url !== "string" || !url) return;
     log({
       kind,
       id: id(),
@@ -917,9 +1000,24 @@ function App({ seed }) {
       url,
       at: Date.now(),
     });
-    if (window.Connect?.openSite && window.Connect.openSite(url, title || ""))
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      if (window.Connect?.openSite && window.Connect.openSite(url, title || ""))
+        return;
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
-    window.open(url, "_blank", "noopener,noreferrer");
+    }
+    if (/^(tel|mailto|sms):/i.test(url)) {
+      window.location.href = url;
+      return;
+    }
+    tip("不支持的链接格式");
+  }
+  function downloadPdf(url, name) {
+    if (!url) return;
+    try {
+      if (window.Connect?.downloadFile?.(url, name || "")) return;
+    } catch {}
+    openOfficial(url, name || "官方资料", "pdf");
   }
   function openCampus(item) {
     if (!item) return;
@@ -940,16 +1038,20 @@ function App({ seed }) {
   function openLife(key) {
     const app = lifeApps[key];
     if (!app) return;
-    log({
-      kind: key,
-      id: id(),
-      title: app.label + " · " + app.name,
-      at: Date.now(),
-    });
-    const opened = launch(key);
-    if (!opened) tip("未找到" + app.name + "，请检查是否已安装");
-    else if (key === "bike" && window.Connect)
-      tip("已打开微信，请在微信内打开「7MA出行」小程序");
+    const installed = installedLifePackages();
+    setInstalledPkgs(installed);
+    if (app.pkg && installed.has(app.pkg) && launchLifeApp(key)) {
+      log({
+        kind: key,
+        id: id(),
+        title: app.label + " · " + app.name,
+        at: Date.now(),
+      });
+      if (key === "bike" && window.Connect)
+        tip("已打开微信，请在微信内搜索「7MA出行」小程序");
+      return;
+    }
+    open("lifeApp", key);
   }
   function cacheNotices(category, payload) {
     set((d) => ({
@@ -1152,7 +1254,10 @@ function App({ seed }) {
     log,
     sign,
     openOfficial,
+    openWeb: openOfficial,
+    downloadPdf,
     openCampus,
+    installedPkgs,
     openLife,
     cacheNotices,
     dismiss: () => push([]),
@@ -1265,7 +1370,7 @@ function App({ seed }) {
   let Page = [Home, Schedule, Campus, Profile][page];
   return (
     <>
-      <main className="pageMain" inert={!!top} key={page}>
+      <main className="pageMain" inert={!!top}>
         <Page ctx={ctx} />
       </main>
       <nav inert={!!top} className={keyboard ? "kbdHide" : ""}>

@@ -36,20 +36,33 @@ export const lifeApps = {
 
 export const statuses = ["待取件", "运输中", "已签收"];
 
-export function launch(key) {
+export function launchLifeApp(key) {
   const app = lifeApps[key];
-  if (!app) return false;
-  if (app.pkg && window.Connect?.launch(app.pkg)) return true;
-  const link =
-    app.url ||
-    (/iPhone|iPad/.test(navigator.userAgent)
-      ? app.ios
-      : app.pkg
-        ? "https://app.mi.com/details?id=" + app.pkg
-        : "");
-  if (!link) return false;
-  window.open(link, "_blank", "noopener,noreferrer");
-  return true;
+  if (!app?.pkg) return false;
+  try {
+    return Boolean(window.Connect?.launch(app.pkg));
+  } catch {
+    return false;
+  }
+}
+
+export function openAppMarket(pkg) {
+  if (!pkg) return false;
+  try {
+    return Boolean(window.Connect?.openMarket?.(pkg));
+  } catch {
+    return false;
+  }
+}
+
+/** 读取白名单内已安装的校园生活 App 包名集合（仅原生环境可用）。 */
+export function installedLifePackages() {
+  try {
+    const raw = window.Connect?.installedApps?.() || "";
+    return new Set(String(raw).split(/\s+/).filter(Boolean));
+  } catch {
+    return new Set();
+  }
 }
 
 /** 从取件短信中提取包裹信息（仅用于本地手动识别）。 */
