@@ -4,7 +4,7 @@ import {
   parseBulletinList,
   noticeTag,
   noticeImportant,
-  pickCampusBrief,
+  extractNoticeText,
   NOTICE_CATEGORIES,
 } from "../src/official.js";
 
@@ -54,15 +54,13 @@ test("公告标签与校园快讯优先选假期通知", () => {
   assert.equal(noticeTag("关于停水的通知"), "服务");
   assert.equal(noticeImportant("关于做好期末考试工作的通知"), true);
   assert.equal(noticeImportant("关于停水的通知"), false);
-  const items = parseBulletinList(sample);
-  assert.equal(pickCampusBrief(items).title, "关于2027年寒假工作安排的通知");
-  assert.equal(
-    pickCampusBrief([
-      { title: "关于严明2027年元旦春节期间纪律的提醒", tag: "通知" },
-      { title: "关于2027年寒假工作安排的通知", tag: "假期" },
-    ]).title,
-    "关于2027年寒假工作安排的通知",
-  );
+  parseBulletinList(sample);
+});
+
+test("正文提取从容器标签后开始，不残留 id/class 属性文本", () => {
+  const html = '<html><body><div class="v_news_content"><div id="vsb_content" class="wp_articlecontent"><p>各单位：请于2027年1月16日前完成报送。</p></div><div class="share-box">分享</div></div></body></html>';
+  const text = extractNoticeText(html);
+  assert.equal(text, "各单位：请于2027年1月16日前完成报送。");
 });
 
 test("公告栏目覆盖学生关注与学校信息", () => {

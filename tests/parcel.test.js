@@ -41,9 +41,12 @@ test("无单号的重复通知合并，跨驿站、隔周重用的取件码分�
 test("重复到件保留手设提醒，标记签收取消提醒", () => {
   const p = { ...mergeParcels([], [item])[0], remind: item.at + 3600000 };
   const parcels = mergeParcels([p], [{ ...item, event: "another" }]);
-  assert.deepEqual(reminders({ tasks: [], parcels }, []), [
-    { label: "取件提醒", id: p.id, at: p.remind },
-  ]);
+  const pReminders = reminders({ tasks: [], parcels }, []);
+  assert.equal(pReminders.length, 1);
+  assert.equal(pReminders[0].label, "取件提醒");
+  assert.equal(pReminders[0].id, p.id);
+  assert.equal(pReminders[0].at, p.remind);
+  assert.ok(pReminders[0].route.startsWith("parcel:"));
   parcels[0].status = "已签收";
   assert.equal(reminders({ tasks: [], parcels }, []).length, 0);
 });

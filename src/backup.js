@@ -29,6 +29,11 @@ export function makeBackup(data, now = new Date()) {
       parcels: data.parcels || [],
       tasks: data.tasks || [],
       noticeReminders: data.noticeReminders || [],
+      savedNotices: data.savedNotices || [],
+      readNotices: data.readNotices || [],
+      watchKeywords: data.watchKeywords || [],
+      scheduleView: data.scheduleView === "day" ? "day" : "week",
+      lastImport: data.lastImport || null,
       history: data.history || [],
       uses: data.uses || {},
       theme: data.theme || "auto",
@@ -40,6 +45,15 @@ export function makeBackup(data, now = new Date()) {
 }
 
 /** 校验并归一化备份文件；格式不对直接抛错，不污染当前数据。 */
+function safeHttpUrl(value) {
+  try {
+    const u = new URL(String(value || ""));
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
 export function parseBackup(text) {
   let obj;
   try {
@@ -70,14 +84,14 @@ export function parseBackup(text) {
             r &&
             typeof r === "object" &&
             typeof r.title === "string" &&
-            typeof r.url === "string" &&
+            !!safeHttpUrl(r.url) &&
             Number.isFinite(Number(r.at)),
         )
         .slice(0, 200)
         .map((r) => ({
           id: typeof r.id === "string" ? r.id : String(r.id || r.url),
           title: r.title,
-          url: r.url,
+          url: safeHttpUrl(r.url),
           sourceDate: typeof r.sourceDate === "string" ? r.sourceDate : "",
           at: Number(r.at),
           createdAt: Number(r.createdAt) || 0,
@@ -89,11 +103,61 @@ export function parseBackup(text) {
   const lead = [0, 5, 10, 15, 30].includes(Number(src.lead))
     ? Number(src.lead)
     : 0;
+  const savedNotices = Array.isArray(src.savedNotices)
+    ? src.savedNotices
+        .filter((n) => n && typeof n.title === "string" && !!safeHttpUrl(n.url))
+        .slice(0, 200)
+        .map((n) => ({
+          id: String(n.id || safeHttpUrl(n.url)),
+          title: n.title.slice(0, 200),
+          url: safeHttpUrl(n.url),
+          date: typeof n.date === "string" ? n.date.slice(0, 20) : "",
+          org: typeof n.org === "string" ? n.org.slice(0, 80) : "",
+          category: typeof n.category === "string" ? n.category.slice(0, 30) : "",
+          tag: typeof n.tag === "string" ? n.tag.slice(0, 12) : "",
+          savedAt: Number(n.savedAt) || 0,
+        }))
+    : [];
+  const readNotices = Array.isArray(src.readNotices)
+    ? [
+        ...new Set(
+          src.readNotices
+            .filter((x) => typeof x === "string" && x.length < 600)
+            .slice(0, 1000),
+        ),
+      ]
+    : [];
+  const watchKeywords = Array.isArray(src.watchKeywords)
+    ? [
+        ...new Set(
+          src.watchKeywords
+            .filter((x) => typeof x === "string")
+            .map((x) => x.trim().slice(0, 12))
+            .filter(Boolean),
+        ),
+      ].slice(0, 8)
+    : [];
+  const lastImport =
+    src.lastImport && typeof src.lastImport === "object"
+      ? {
+          source: String(src.lastImport.source || "导入").slice(0, 20),
+          at: Number(src.lastImport.at) || 0,
+          records: Number(src.lastImport.records) || 0,
+          courses: Number(src.lastImport.courses) || 0,
+          termStart: String(src.lastImport.termStart || "").slice(0, 10),
+          mode: src.lastImport.mode === "replace" ? "replace" : "merge",
+        }
+      : null;
   const restored = {
     courses,
     parcels,
     tasks,
     noticeReminders,
+    savedNotices,
+    readNotices,
+    watchKeywords,
+    scheduleView: src.scheduleView === "day" ? "day" : "week",
+    lastImport,
     history: Array.isArray(src.history) ? src.history.slice(0, 80) : [],
     uses: src.uses && typeof src.uses === "object" ? src.uses : {},
     theme,

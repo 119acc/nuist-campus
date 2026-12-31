@@ -105,3 +105,23 @@ export function shortRoom(room) {
       .trim() || text
   );
 }
+
+/**
+ * 当前时间在一周网格中的行坐标（0..12，配合 height: 576px 计算百分比位置）：
+ * 上课时段内线性推进，课间休息时停在下一节开始位置；非作息时段返回 null。
+ */
+export function gridTimeProgress(minuteOfDay) {
+  const t = Number(minuteOfDay);
+  if (!Number.isFinite(t)) return null;
+  const first = minutes(PERIODS[0].start);
+  const last = minutes(PERIODS[PERIODS.length - 1].end);
+  if (t < first || t > last) return null;
+  for (let i = 0; i < PERIODS.length; i++) {
+    const pStart = minutes(PERIODS[i].start);
+    const pEnd = minutes(PERIODS[i].end);
+    if (t >= pStart && t <= pEnd) return (i + (t - pStart) / (pEnd - pStart)) / GRID_ROWS;
+    if (i + 1 < PERIODS.length && t < minutes(PERIODS[i + 1].start))
+      return (i + 1) / GRID_ROWS;
+  }
+  return 1;
+}

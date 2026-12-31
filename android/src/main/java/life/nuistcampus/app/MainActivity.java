@@ -70,11 +70,28 @@ public class MainActivity extends Activity {
         return host.equals("nuist.edu.cn")||host.endsWith(".nuist.edu.cn");
     }
     void external(Uri uri){
-        if(!"https".equals(uri.getScheme()) || uri.getUserInfo()!=null || uri.getHost()==null)return;
-        try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
-        catch(ActivityNotFoundException e){android.widget.Toast.makeText(this,"请先安装浏览器",0).show();}
+        if(uri==null)return;
+        String scheme=uri.getScheme();
+        try{
+            if("https".equals(scheme)||"http".equals(scheme)){
+                if(uri.getHost()==null)return;
+                startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                return;
+            }
+            if("tel".equals(scheme)){startActivity(new Intent(Intent.ACTION_DIAL,uri));return;}
+            if("mailto".equals(scheme)){startActivity(new Intent(Intent.ACTION_SENDTO,uri));return;}
+            android.widget.Toast.makeText(this,"暂不支持打开此类外部链接",0).show();
+        }catch(Exception e){
+            android.widget.Toast.makeText(this,"没有找到可处理该链接的应用",0).show();
+        }
     }
     private WebView reader;
+    private boolean barsDark=false;
+    private final java.util.concurrent.atomic.AtomicReference<String> pendingRoute=new java.util.concurrent.atomic.AtomicReference<>("");
+    private android.widget.TextView siteTitleView,siteSubView,siteErrorText;
+    private android.widget.ProgressBar siteProgress;
+    private android.widget.LinearLayout siteErrorBar;
+    private String siteCurrentUrl="";
     // 读校历正文，并按官网 DOM 的日期单元格提取节假日/寒暑假休课日：
     // 节假日常以节日名（如“国庆节”）标注，其后相邻休息日标“休”；寒暑假整行标注行名。
     private static final String CAL_READER_JS =
@@ -307,21 +324,35 @@ public class MainActivity extends Activity {
             if(web!=null)web.evaluateJavascript("window.__onEduError&&window.__onEduError("+JSONObject.quote(m)+")",null);
         }
     }
-    // 校园官网覆盖窗口：用于校园地图、通知原文、教务系统等学校官方页面。
+    // 校园官网覆盖窗口：内嵌原生浏览器（进度条、网页内后退、刷新、重试、系统浏览器与文件选择）。
     private android.widget.FrameLayout siteRoot;
     private WebView siteWeb;
     private void closeSite(){
         if(siteRoot!=null)container.removeView(siteRoot);
         if(siteWeb!=null){siteWeb.stopLoading();siteWeb.destroy();}
         siteRoot=null;siteWeb=null;
+        applyBars(barsDark,false);
+    }
+    private void siteBack(){
+        if(siteWeb!=null&&siteWeb.canGoBack()){siteWeb.goBack();return;}
+        closeSite();
     }
     private void openSite(final String rawUrl,String title){
         Uri u=Uri.parse(rawUrl==null?"":rawUrl);
         if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!nuistHost(u.getHost())){
             external(u);return;
         }
-        if(siteWeb!=null)closeSite();
+        if(siteRoot!=null)closeSite();
+        applyBars(barsDark,true);
+        final boolean dark=barsDark;
         final int dp=(int)(getResources().getDisplayMetrics().density+0.5f);
+        final int barBg=dark?0xff18211d:0xfffffdf7;
+        final int ink=dark?0xfff1f4ec:0xff17231f;
+        final int muted=dark?0xff9ba9a1:0xff758079;
+        final int pillBg=dark?0xff203a31:0xffe3efe9;
+        final int pillInk=dark?0xff94e1c6:0xff17624e;
+        siteCurrentUrl=rawUrl;
+
         siteRoot=new android.widget.FrameLayout(this);
         siteRoot.setBackgroundColor(0xffffffff);
         android.widget.LinearLayout col=new android.widget.LinearLayout(this);
@@ -330,41 +361,130 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout bar=new android.widget.LinearLayout(this);
         bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        bar.setPadding(12*dp,8*dp,8*dp,6*dp);
-        bar.setBackgroundColor(0xfff3f6fb);
-        android.widget.Button back=new android.widget.Button(this);
-        back.setText("返回应用");back.setTextSize(14);back.setAllCaps(false);
-        back.setOnClickListener(v->closeSite());
+        bar.setPadding(10*dp,7*dp,10*dp,8*dp);
+        bar.setBackgroundColor(barBg);
+
+        android.widget.Button back=siteButton("‹ 返回",pillBg,pillInk,dp);
+        back.setContentDescription("网页后退或返回应用");
+        back.setOnClickListener(v->siteBack());
         bar.addView(back);
-        android.widget.TextView tv=new android.widget.TextView(this);
-        tv.setText(title==null||title.isEmpty()?"校园服务":title);
-        tv.setTextSize(16);tv.setTextColor(0xff1a2433);
-        tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        tv.setPadding(10*dp,0,6*dp,0);tv.setSingleLine(true);
-        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        bar.addView(tv,new android.widget.LinearLayout.LayoutParams(0,android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
-        android.widget.Button browserBtn=new android.widget.Button(this);
-        browserBtn.setText("浏览器");browserBtn.setTextSize(13);browserBtn.setAllCaps(false);
-        browserBtn.setOnClickListener(v->external(Uri.parse(rawUrl)));
-        bar.addView(browserBtn);
-        col.addView(bar);
+
+        android.widget.LinearLayout titles=new android.widget.LinearLayout(this);
+        titles.setOrientation(android.widget.LinearLayout.VERTICAL);
+        titles.setPadding(10*dp,0,8*dp,0);
+        siteTitleView=new android.widget.TextView(this);
+        siteTitleView.setText(title==null||title.isEmpty()?"校园服务":title);
+        siteTitleView.setTextSize(14.5f);siteTitleView.setTextColor(ink);
+        siteTitleView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        siteTitleView.setSingleLine(true);siteTitleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(siteTitleView);
+        siteSubView=new android.widget.TextView(this);
+        siteSubView.setText(u.getHost());siteSubView.setTextSize(10f);siteSubView.setTextColor(muted);
+        siteSubView.setSingleLine(true);siteSubView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(siteSubView);
+        bar.addView(titles,new android.widget.LinearLayout.LayoutParams(0,android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
+
+        android.widget.Button refreshBtn=siteButton("刷新",dark?0xff222e29:0xfff4efe4,ink,dp);
+        refreshBtn.setPadding(8*dp,0,8*dp,0);
+        refreshBtn.setOnClickListener(v->{if(siteWeb!=null){if(siteErrorBar!=null)siteErrorBar.setVisibility(View.GONE);siteWeb.reload();}});
+        bar.addView(refreshBtn,new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,36*dp));
+
+        android.widget.Button browserBtn=siteButton("浏览器",pillBg,pillInk,dp);
+        browserBtn.setPadding(8*dp,0,8*dp,0);
+        browserBtn.setOnClickListener(v->external(Uri.parse(siteCurrentUrl==null?rawUrl:siteCurrentUrl)));
+        android.widget.LinearLayout.LayoutParams browserLp=new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,36*dp);
+        browserLp.setMargins(6*dp,0,0,0);
+        bar.addView(browserBtn,browserLp);
+
+        android.widget.Button closeBtn=siteButton("×",dark?0xff222e29:0xfff4efe4,ink,dp);
+        closeBtn.setTextSize(17);closeBtn.setContentDescription("关闭官网窗口");
+        closeBtn.setPadding(0,0,0,0);
+        android.widget.LinearLayout.LayoutParams closeLp=new android.widget.LinearLayout.LayoutParams(34*dp,36*dp);
+        closeLp.setMargins(6*dp,0,0,0);
+        bar.addView(closeBtn,closeLp);
+        closeBtn.setOnClickListener(v->closeSite());
+        col.addView(bar,new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        siteProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        siteProgress.setMax(100);siteProgress.setProgress(8);
+        try{
+            siteProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff1a7f64));
+            siteProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x00000000));
+        }catch(Exception ignored){}
+        siteProgress.setVisibility(View.GONE);
+        col.addView(siteProgress,new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,3*dp));
+
+        siteErrorBar=new android.widget.LinearLayout(this);
+        siteErrorBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        siteErrorBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        siteErrorBar.setPadding(12*dp,8*dp,12*dp,8*dp);
+        siteErrorBar.setBackgroundColor(0xfffff0e6);
+        siteErrorText=new android.widget.TextView(this);
+        siteErrorText.setTextSize(12);siteErrorText.setTextColor(0xff9c4325);
+        siteErrorBar.addView(siteErrorText,new android.widget.LinearLayout.LayoutParams(0,android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
+        android.widget.Button retry=siteButton("重试",pillBg,pillInk,dp);
+        retry.setOnClickListener(v->{siteErrorBar.setVisibility(View.GONE);if(siteWeb!=null)siteWeb.reload();});
+        siteErrorBar.addView(retry,new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,32*dp));
+        siteErrorBar.setVisibility(View.GONE);
+        col.addView(siteErrorBar);
 
         final WebView w=new WebView(this);siteWeb=w;
+        w.setBackgroundColor(0xffffffff);
         WebSettings ws=w.getSettings();
         ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);ws.setLoadsImagesAutomatically(true);
+        ws.setUseWideViewPort(true);ws.setLoadWithOverviewMode(true);
+        ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w,true);
         w.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 Uri x=req.getUrl();String scheme=x.getScheme(),host=x.getHost();
-                if(("https".equals(scheme)||"http".equals(scheme))&&nuistHost(host))return false;
+                if(("https".equals(scheme)||"http".equals(scheme))&&nuistHost(host)){siteCurrentUrl=x.toString();return false;}
                 external(x);return true;
             }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap favicon){
+                if(siteWeb!=v)return;
+                siteCurrentUrl=url;
+                if(siteErrorBar!=null)siteErrorBar.setVisibility(View.GONE);
+                if(siteProgress!=null){siteProgress.setProgress(10);siteProgress.setVisibility(View.VISIBLE);}
+                if(siteSubView!=null){Uri pu=Uri.parse(url);siteSubView.setText(pu.getHost()==null?"加载中…":pu.getHost());}
+            }
+            @Override public void onPageFinished(WebView v,String url){
+                if(siteWeb!=v)return;
+                siteCurrentUrl=url;
+                if(siteProgress!=null)siteProgress.setVisibility(View.GONE);
+            }
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
-                if(req.isForMainFrame())Toast.makeText(MainActivity.this,"网页加载异常（错误码 "+error.getErrorCode()+"）",0).show();
+                if(req.isForMainFrame()&&siteWeb==v){
+                    if(siteProgress!=null)siteProgress.setVisibility(View.GONE);
+                    if(siteErrorText!=null)siteErrorText.setText("网页加载异常（错误码 "+error.getErrorCode()+"），可重试或用浏览器打开");
+                    if(siteErrorBar!=null)siteErrorBar.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+        w.setWebChromeClient(new WebChromeClient(){
+            @Override public void onProgressChanged(WebView view,int progress){
+                if(siteProgress==null||siteWeb!=view)return;
+                siteProgress.setProgress(progress);
+                siteProgress.setVisibility(progress>=100?View.GONE:View.VISIBLE);
+            }
+            @Override public void onReceivedTitle(WebView view,String title){
+                if(siteTitleView!=null&&title!=null&&title.trim().length()>0){
+                    String clean=title.trim();
+                    siteTitleView.setText(clean.length()>48?clean.substring(0,48):clean);
+                }
+            }
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(upload!=null)upload.onReceiveValue(null);
+                upload=cb;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try{startActivityForResult(pick,PICK);return true;}
+                catch(Exception e){upload=null;return false;}
             }
         });
         col.addView(w,new android.widget.LinearLayout.LayoutParams(
@@ -401,25 +521,40 @@ public class MainActivity extends Activity {
             else web.postDelayed(()->pollPage(v),500);
         });
     }
-    private byte[] fetchBytes(String link,int limit)throws Exception{
-        java.net.HttpURLConnection connection=(java.net.HttpURLConnection)new java.net.URL(link).openConnection();
-        try{
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(13000);
-            int status=connection.getResponseCode();
-            if(status>=300&&status<400)throw new IOException();
-            try(InputStream in=status>=400?connection.getErrorStream():connection.getInputStream()){
-                ByteArrayOutputStream out=new ByteArrayOutputStream();
-                byte[] buffer=new byte[8192];
-                int n;
-                while((n=in.read(buffer))>0){
-                    if(out.size()+n>limit)throw new IOException();
-                    out.write(buffer,0,n);
-                }
-                return out.toByteArray();
-            }
-        }finally{connection.disconnect();}
+    private void applyBars(boolean dark,boolean siteSurface){
+        barsDark=dark;
+        if(container==null)return;
+        container.setBackgroundColor(dark?0xff101512:0xfff4f0e6);
+        Window win=getWindow();
+        int statusColor=siteSurface?(dark?0xff18211d:0xfffffdf7):(dark?0xff101512:0xfff4f0e6);
+        int navColor=dark?0xff101512:0xfff4f0e6;
+        win.setStatusBarColor(statusColor);
+        win.setNavigationBarColor(navColor);
+        int lightMask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int current=win.getDecorView().getSystemUiVisibility();
+        win.getDecorView().setSystemUiVisibility(dark?(current&~lightMask):(current|lightMask));
+        if(Build.VERSION.SDK_INT>=30&&win.getInsetsController()!=null){
+            int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            win.getInsetsController().setSystemBarsAppearance(dark?0:mask,mask);
+        }
+    }
+    private void captureRouteIntent(Intent intent){
+        if(intent==null)return;
+        String route=intent.getStringExtra("route");
+        if(route==null||route.length()>300)return;
+        if(route.startsWith("schedule:")||route.startsWith("panel:")||route.startsWith("parcel:")||route.startsWith("notice:")){
+            pendingRoute.set(route);
+            intent.removeExtra("route");
+        }
+    }
+    private android.widget.Button siteButton(String label,int bg,int fg,int dp){
+        android.widget.Button b=new android.widget.Button(this);
+        b.setText(label);b.setTextSize(12.5f);b.setAllCaps(false);
+        b.setTextColor(fg);b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setBackground(roundBg(bg,12*dp));
+        b.setPadding(10*dp,0,10*dp,0);
+        b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);
+        return b;
     }
     public final class Bridge {
         @JavascriptInterface public void calendar(){runOnUiThread(()->readSchool());}
@@ -462,13 +597,18 @@ public class MainActivity extends Activity {
             return night?"dark":"light";
         }
         @JavascriptInterface public void setSystemBars(final boolean dark){
+            runOnUiThread(()->applyBars(dark,siteRoot!=null));
+        }
+        @JavascriptInterface public String consumeRoute(){return pendingRoute.getAndSet("");}
+        @JavascriptInterface public void shareText(final String title,final String text){
+            if(text==null||text.trim().isEmpty()||text.length()>4000)return;
+            final String subject=(title==null||title.trim().isEmpty())?"信大校园":title.substring(0,Math.min(80,title.length()));
             runOnUiThread(()->{
-                if(container==null)return;
-                container.setBackgroundColor(dark?0xff101512:0xfff4f0e6);
-                int flags=container.getSystemUiVisibility();
-                if(dark) flags&=~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-                else flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                container.setSystemUiVisibility(flags);
+                try{
+                    Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT,subject).putExtra(Intent.EXTRA_TEXT,text);
+                    startActivity(Intent.createChooser(send,"分享通知"));
+                }catch(Exception e){Toast.makeText(MainActivity.this,"未找到可分享的应用",0).show();}
             });
         }
         @JavascriptInterface public boolean openSite(String url,String title){
@@ -704,11 +844,14 @@ public class MainActivity extends Activity {
     private final java.util.concurrent.atomic.AtomicBoolean openParcels=new java.util.concurrent.atomic.AtomicBoolean();
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
+        setIntent(intent);
         if("life.nuistcampus.app.PARCELS".equals(intent.getAction()))openParcels.set(true);
+        captureRouteIntent(intent);
     }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         openParcels.set("life.nuistcampus.app.PARCELS".equals(getIntent().getAction()));
+        captureRouteIntent(getIntent());
         ReminderScheduler.ensureChannel(this);
         if((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         try{web=new WebView(this);}
@@ -727,8 +870,10 @@ public class MainActivity extends Activity {
             });
         }
         boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        container.setBackgroundColor(night?0xff101512:0xfff4f0e6);
-        if(!night)container.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        barsDark=night;
+        web.setBackgroundColor(night?0xff101512:0xfff4f0e6);
+        applyBars(night,false);
+        captureRouteIntent(getIntent());
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
@@ -758,12 +903,6 @@ public class MainActivity extends Activity {
                 Uri u=req.getUrl();
                 if(u.toString().startsWith(origin+"/")){
                     String path=u.getPath().substring(1);
-                    if(path.equals("api/carriers")){
-                        try{
-                            byte[] file=fetchBytes("https://api.kuaidi100.com/manager/openapi/download/kdbm.do",2000000);
-                            return new WebResourceResponse("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",null,new ByteArrayInputStream(file));
-                        }catch(Exception e){return new WebResourceResponse("text/plain","utf-8",503,"Offline",null,null);}
-                    }
                     if(path.isEmpty())path="index.html";
                     if(!path.contains("..")&&path.matches("[A-Za-z0-9_./-]+")){
                         String ext=path.substring(path.lastIndexOf('.')+1);
@@ -805,11 +944,11 @@ public class MainActivity extends Activity {
         startActivityForResult(save,SAVE);
     }
     @Override public void onBackPressed(){
-        if(siteWeb!=null){closeSite();return;}
+        if(siteWeb!=null){siteBack();return;}
         if(eduWeb!=null){closeEdu("已取消教务导入");return;}
         if(web==null){finish();return;}
         web.evaluateJavascript("Boolean(window.goBack&&window.goBack())",v->{if(!"true".equals(v))moveTaskToBack(true);});
     }
     @Override protected void onPause(){if(web!=null)web.onPause();if(eduWeb!=null)eduWeb.onPause();if(siteWeb!=null)siteWeb.onPause();super.onPause();}
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();if(eduWeb!=null)eduWeb.onResume();if(siteWeb!=null)siteWeb.onResume();}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();if(eduWeb!=null)eduWeb.onResume();if(siteWeb!=null)siteWeb.onResume();applyBars(barsDark,siteRoot!=null);}
 }

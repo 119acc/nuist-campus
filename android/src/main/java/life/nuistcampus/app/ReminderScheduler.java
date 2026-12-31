@@ -42,6 +42,12 @@ final class ReminderScheduler {
         apply(c, "[]");
     }
 
+    private static String clip(String s, int max) {
+        if (s == null) return "";
+        String v = s.trim();
+        return v.length() > max ? v.substring(0, max) : v;
+    }
+
     private static void schedule(Context c, String raw) {
         try {
             ensureChannel(c);
@@ -50,7 +56,12 @@ final class ReminderScheduler {
             for (int i = 0; i < MAX; i++) {
                 Intent intent = new Intent(c, Reminder.class).putExtra("index", i);
                 JSONObject t = list.optJSONObject(i);
-                if (t != null) intent.putExtra("title", t.optString("label", "校园提醒"));
+                if (t != null) {
+                    intent.putExtra("title", t.optString("label", "校园提醒"));
+                    intent.putExtra("heading", clip(t.optString("title", ""), 90));
+                    intent.putExtra("body", clip(t.optString("body", ""), 160));
+                    intent.putExtra("route", clip(t.optString("route", ""), 260));
+                }
                 PendingIntent op = PendingIntent.getBroadcast(
                     c, i, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 if (t == null) am.cancel(op);

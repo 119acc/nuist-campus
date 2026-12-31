@@ -18,6 +18,8 @@ import {
   Upload,
   Save,
   CalendarPlus,
+  History,
+  Bell,
 } from "lucide-react";
 import {
   id,
@@ -29,7 +31,7 @@ import {
   week,
   stamp,
   time,
-  mergeCourses,
+  planImportMerge,
   weeks,
   campus,
   adjust,
@@ -50,6 +52,7 @@ import {
   COURSE_COLOR_NAMES,
   autoColorIndex,
   assignCourseColors,
+  assignColorsAgainst,
   courseColorIndex,
   isValidColor,
   recolorCourse,
@@ -566,7 +569,8 @@ export function Importer({ ctx }) {
   let [preview, setPreview] = useState(null),
     [message, msg] = useState(""),
     [busy, toggle] = useState(false),
-    [replacing, setReplacing] = useState(false);
+    [replacing, setReplacing] = useState(false),
+    [sourceLabel, setSourceLabel] = useState("教务系统");
   const eduReady = hasEduBridge();
   let poll = useRef(null);
   const msgRef = useRef(null);
@@ -580,28 +584,29 @@ export function Importer({ ctx }) {
 
   function buildPreview(parsed, startDate) {
     const existing = live.current.courses;
-    const colored = assignCourseColors(parsed);
-    const added = mergeCourses(existing, colored);
-    const addedIds = new Set(added.map((c) => c.id));
-    const merged = assignCourseColors([...existing, ...added]);
-    const addedItems = merged.filter((c) => addedIds.has(c.id));
+    const colored = assignColorsAgainst(existing, parsed);
+    const plan = planImportMerge(existing, colored);
+    const merged = assignCourseColors(plan.merged);
     const replace = assignCourseColors(colored);
-    const previewItems = addedItems.length ? addedItems : replace;
+    const changedItems = [...plan.updated, ...plan.added];
     const names = new Set(colored.map((c) => String(c.name || "").trim()));
     return {
       termStart: startDate,
-      addedCount: added.length,
-      duplicates: colored.length - added.length,
-      addedItems,
+      addedCount: plan.addedCount,
+      updatedCount: plan.updatedCount,
+      unchanged: plan.unchanged,
+      nothingToMerge: plan.addedCount === 0 && plan.updatedCount === 0,
+      changedItems,
       merged,
       replace,
       conflicts: conflictPairs(merged, names),
       replaceConflicts: conflictPairs(replace),
-      groups: groupPreviewCourses(previewItems),
+      groups: groupPreviewCourses(changedItems),
+      allGroups: groupPreviewCourses(replace),
       summary: {
         sessions: colored.length,
         courses: names.size,
-        colors: new Set(previewItems.map((c) => courseColorIndex(c))).size,
+        colors: new Set((changedItems.length ? changedItems : replace).map((c) => courseColorIndex(c))).size,
       },
     };
   }
@@ -622,6 +627,7 @@ export function Importer({ ctx }) {
         return;
       }
       setPreview(buildPreview(parsed, startDate));
+      setSourceLabel("教务系统");
       setReplacing(false);
       msg("");
     } catch (e) {
@@ -709,6 +715,7 @@ export function Importer({ ctx }) {
       if (parsed.length > 1200 || !parsed.length)
         throw Error("请提供 1 到 1200 条课程");
       setPreview(buildPreview(parsed, ctx.term));
+      setSourceLabel("Excel / ICS");
       setReplacing(false);
       msg("");
     } catch (e) {
@@ -718,18 +725,36 @@ export function Importer({ ctx }) {
     }
   }
 
+  function importMeta(mode, records, termStart) {
+    return {
+      source: sourceLabel,
+      at: Date.now(),
+      records,
+      courses: new Set((mode === "replace" ? preview.replace : preview.merged).map((c) => String(c.name || "").trim())).size,
+      termStart,
+      mode,
+    };
+  }
+
   function confirmMerge() {
-    if (!preview) return;
+    if (!preview || preview.nothingToMerge) return;
+    const count = preview.addedCount + preview.updatedCount;
     ctx.finish(
-      { courses: preview.merged },
-      "已合并导入 " + preview.addedCount + " 条新排课，自动完成配色",
+      {
+        courses: preview.merged,
+        lastImport: importMeta("merge", count, preview.termStart),
+      },
+      `已合并导入：新增 ${preview.addedCount} 条、更新 ${preview.updatedCount} 项安排`,
     );
   }
 
   function doReplace() {
     if (!preview) return;
     ctx.finish(
-      { courses: preview.replace },
+      {
+        courses: preview.replace,
+        lastImport: importMeta("replace", preview.replace.length, preview.termStart),
+      },
       "已替换为 " + preview.replace.length + " 条排课，自动完成配色",
     );
   }
@@ -739,6 +764,7 @@ export function Importer({ ctx }) {
     (sum, g) => sum + g.items.length,
     0,
   );
+  const listGroups = preview?.groups.length ? preview.groups : preview?.allGroups || [];
 
   return (
     <>
@@ -802,6 +828,22 @@ export function Importer({ ctx }) {
             </div>
           )}
 
+          {ctx.data.lastImport && (
+            <div className="card lastImportBar">
+              <History size={16} />
+              <span className="grow">
+                <b>
+                  上次通过{ctx.data.lastImport.source}
+                  {ctx.data.lastImport.mode === "replace" ? "替换" : "合并"}课表
+                </b>
+                <small>
+                  {when(ctx.data.lastImport.at)} · {ctx.data.lastImport.courses} 门课程 · 第 1 周{" "}
+                  {ctx.data.lastImport.termStart || ctx.term}
+                </small>
+              </span>
+            </div>
+          )}
+
           <div className="importMethods">
             <label className={"methodCard" + (busy ? " disabled" : "")}>
               <span className="tile map">
@@ -841,14 +883,13 @@ export function Importer({ ctx }) {
             </button>
           </div>
 
-          <button className="line" onClick={() => ctx.open("term")}>
+          <div className="line termInfoRow">
             <CalendarDays size={19} />
             <span className="grow">
-              第一周从 {ctx.term} 开始
-              <small>影响周次展开与手动加课</small>
+              当前学期第 1 周：{ctx.term}
+              <small>已根据学校官方校历自动确定，无需手动设置</small>
             </span>
-            <ChevronRight />
-          </button>
+          </div>
 
           {message && (
             <p ref={msgRef} role="status" className="importMsg">
@@ -865,10 +906,9 @@ export function Importer({ ctx }) {
               <Check size={20} />
             </span>
             <span className="grow">
-              <b>识别到 {preview.summary.sessions} 条排课</b>
+              <b>{preview.nothingToMerge ? "当前课表已是最新" : "识别到 " + preview.summary.sessions + " 条排课"}</b>
               <small>
-                {preview.summary.courses} 门课程 · {preview.summary.colors} 种配色
-                · 第 1 周从 {preview.termStart}
+                {preview.summary.courses} 门课程 · 第 1 周 {preview.termStart} · 来自{sourceLabel}
               </small>
             </span>
           </div>
@@ -877,12 +917,17 @@ export function Importer({ ctx }) {
               <b>{preview.addedCount}</b>新增排课
             </span>
             <span>
-              <b>{preview.duplicates}</b>已存在
+              <b>{preview.updatedCount}</b>更新安排
             </span>
             <span>
-              <b>{preview.summary.courses}</b>门课程
+              <b>{preview.unchanged}</b>保持不变
             </span>
           </div>
+          {preview.nothingToMerge && (
+            <p className="importUpToDate" role="status">
+              教室、教师与周次均已同步，无需重复保存；仍可在下方选择整表替换或调整配色。
+            </p>
+          )}
           {(() => {
             const conflicts = preview.addedCount
               ? preview.conflicts
@@ -898,11 +943,11 @@ export function Importer({ ctx }) {
           })()}
 
           <div className="previewHead">
-            <b>{preview.addedCount ? "将新增的课程" : "这些课程已存在"}</b>
-            <small>同一门课共用一色，可稍后在课程里手动调整</small>
+            <b>{preview.groups.length ? "将新增或更新的排课" : "完整课表预览"}</b>
+            <small>同名课程共用一色，手动设置的配色会保留</small>
           </div>
           <div className="previewList">
-            {preview.groups.map((g) => (
+            {listGroups.map((g) => (
               <div className="previewGroup" key={g.name}>
                 <div className="previewCourse">
                   <i className={"previewDot c" + g.color} />
@@ -929,15 +974,15 @@ export function Importer({ ctx }) {
                 )}
               </div>
             ))}
-            {preview.groups.length === 0 && previewItemsCount === 0 && (
+            {listGroups.length === 0 && previewItemsCount === 0 && (
               <p className="importMsg">没有可预览的排课</p>
             )}
           </div>
 
-          {preview.addedCount > 0 && (
+          {!preview.nothingToMerge && (
             <button className="primary" onClick={confirmMerge}>
               <Check size={17} />
-              合并导入 · 新增 {preview.addedCount} 条
+              合并导入（新增 {preview.addedCount} · 更新 {preview.updatedCount}）
             </button>
           )}
           {replacing ? (
@@ -1084,6 +1129,18 @@ export function ParcelForm({ ctx, p = {} }) {
           <Field label="快递公司" placeholder="如 中通" {...bind("carrier")} />
           <Field label="取件码" placeholder="如 3-8-205" {...bind("code")} />
         </div>
+        <div className="carrierChips" aria-label="常用快递公司">
+          {["中通", "顺丰", "圆通", "韵达", "申通", "极兔", "京东", "邮政"].map((c) => (
+            <button
+              type="button"
+              key={c}
+              className={entry.carrier === c ? "active" : ""}
+              onClick={() => set({ ...entry, carrier: c })}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
         <Field
           label="取件地址"
           placeholder="驿站、货架或快递柜"
@@ -1105,51 +1162,113 @@ export function ParcelForm({ ctx, p = {} }) {
     </>
   );
 }
-export function TaskForm({ ctx, kind }) {
-  let laundry = kind === "洗衣";
+export function TaskForm({ ctx, kind = "日程" }) {
+  const kinds = ["日程", "考试", "作业", "洗衣"];
+  const [k, setK] = useState(kinds.includes(kind) ? kind : "日程");
+  const [title, setTitle] = useState(kind === "洗衣" ? "洗衣取衣" : "");
+  const [mins, setMins] = useState(35);
+  const [at, setAt] = useState(stampInput(Date.now() + 10 * 60000));
+  const laundry = k === "洗衣";
+  function chooseKind(next) {
+    setK(next);
+    if (next === "洗衣") {
+      setTitle((t) => (!t || kinds.includes(t.replace("提醒", "")) || t === "洗衣取衣") ? "洗衣取衣" : t);
+    } else if (title === "洗衣取衣") {
+      setTitle("");
+    }
+  }
   return (
     <Form
-      label={laundry ? "开始本机计时" : "添加提醒"}
-      onSave={(v) => {
-        let at = laundry
-          ? Date.now() + Number(v.mins) * 60000
-          : +new Date(v.at);
-        if (!(at > Date.now())) throw Error("请选择未来的时间");
-        let task = { kind, at, title: v.title || kind, id: id() };
+      label={laundry ? "开始计时提醒" : "添加提醒"}
+      onSave={() => {
+        const value = +new Date(at);
+        const dueAt = laundry ? Date.now() + Number(mins) * 60000 : value;
+        if (!(dueAt > Date.now())) throw Error("请选择未来的提醒时间");
+        if (laundry && (Number(mins) < 1 || Number(mins) > 300))
+          throw Error("计时分钟需在 1–300 之间");
+        const task = {
+          kind: k,
+          at: dueAt,
+          title: title.trim() || (laundry ? "洗衣取衣" : k + "提醒"),
+          id: id(),
+        };
         permission().catch(() => {});
         ctx.finish({ tasks: [task, ...ctx.data.tasks] }, "已加入提醒中心");
       }}
     >
-      <Field
-        label={laundry ? "设备备注" : "课程名称"}
-        name="title"
-        placeholder={laundry ? "如 3 号机" : "如 大学物理"}
-      />
+      <div className="seg" role="tablist" aria-label="提醒类型">
+        {kinds.map((name) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={k === name}
+            key={name}
+            className={k === name ? "active" : ""}
+            onClick={() => chooseKind(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        提醒内容
+        <input
+          value={title}
+          maxLength={60}
+          placeholder={
+            k === "考试"
+              ? "如 大学物理期末考"
+              : k === "作业"
+                ? "如 电路实验报告提交"
+                : k === "洗衣"
+                  ? "如 3 号洗衣机取衣"
+                  : "如 明天带学生证去教务处"
+          }
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
       {laundry ? (
-        <Field
-          type="number"
-          name="mins"
-          required
-          min="1"
-          max="300"
-          label="剩余分钟"
-          defaultValue="35"
-        />
+        <label className="field">
+          剩余分钟
+          <input
+            type="number"
+            min="1"
+            max="300"
+            value={mins}
+            onChange={(e) => setMins(Number(e.target.value))}
+          />
+          <span className="quickTimeChips">
+            {[25, 35, 45, 60].map((m) => (
+              <button type="button" key={m} className={mins === m ? "active" : ""} onClick={() => setMins(m)}>
+                {m} 分钟
+              </button>
+            ))}
+          </span>
+        </label>
       ) : (
-        <Field
-          type="datetime-local"
-          label="提醒时间"
-          name="at"
-          required
-          defaultValue={stampInput(Date.now() + 600000)}
-        />
+        <label className="field">
+          提醒时间
+          <input
+            type="datetime-local"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+            required
+          />
+          <span className="quickTimeChips">
+            {[
+              ["10 分钟后", 10],
+              ["30 分钟后", 30],
+              ["1 小时后", 60],
+              ["3 小时后", 180],
+            ].map(([label, m]) => (
+              <button type="button" key={label} onClick={() => setAt(stampInput(Date.now() + m * 60000))}>
+                {label}
+              </button>
+            ))}
+          </span>
+        </label>
       )}
-      <p>
-        仅在本机记录。
-        {laundry
-          ? "计时结束后请以设备显示为准。"
-          : "请按学习通要求亲自完成签到。"}
-      </p>
+      <p>仅在本机记录并通过系统本地通知提醒，不读取任何第三方账号。</p>
     </Form>
   );
 }
@@ -1200,7 +1319,7 @@ export function BackupPanel({ ctx }) {
   }
   function restore() {
     if (!pending) return;
-    ctx.confirm("恢复备份会覆盖当前课表、快递、提醒和偏好设置，确定继续？", () =>
+    ctx.confirm("恢复备份会覆盖当前课表、快递、提醒、通知收藏和偏好设置，确定继续？", () =>
       finish(pending, "备份已恢复"),
     );
   }
@@ -1215,7 +1334,7 @@ export function BackupPanel({ ctx }) {
           <Save size={18} />
           <span className="grow">
             导出 JSON 备份
-            <small>课表、快递、提醒与外观偏好</small>
+            <small>课表、快递、提醒、收藏与偏好</small>
           </span>
           <ChevronRight size={16} />
         </button>

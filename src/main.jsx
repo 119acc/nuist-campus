@@ -21,7 +21,6 @@ import {
   MapPin,
   Pencil,
 } from "lucide-react";
-import { Directory } from "./online";
 import {
   LibraryPanel,
   AcademicGuidePanel,
@@ -29,7 +28,11 @@ import {
   HealthPanel,
 } from "./CampusInfo";
 import { NoticeReminderPanel } from "./NoticeReminder";
+import { NoticeDetailPanel } from "./NoticeDetail.jsx";
+import { AlertsPanel } from "./AlertsPanel.jsx";
+import { WeekPickerPanel } from "./ScheduleExtras.jsx";
 import { when } from "./format.js";
+import { toggleSavedNotice, isNoticeSaved, markNoticeRead } from "./notices-local.js";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
 import { mergeParcels } from "./free";
 import { activeTerm, skipRestDays } from "./api-model";
@@ -64,7 +67,8 @@ import {
 import { APP_VERSION } from "./version";
 import { shortRoom, minutes } from "./timetable";
 import { courseColorIndex } from "./colors";
-import { Home, Schedule, Profile, Recent, Head, ParcelsPanel, SettingsPanel } from "./pages";
+import { Home, Profile, Recent, Head, ParcelsPanel, SettingsPanel } from "./pages";
+import { Schedule } from "./SchedulePage.jsx";
 import Campus from "./CampusPage.jsx";
 import "./style.css";
 
@@ -84,15 +88,15 @@ const titles = {
   transport: "校园交通",
   health: "校医院与心理支持",
   noticeRemind: "通知提醒",
+  noticeDetail: "通知详情",
+  weekPick: "选择周次",
   parcel: "添加快递",
   parcels: "快递",
   package: "包裹详情",
-  directory: "承运商目录",
-  binding: "取件通知",
+  binding: "取件通知设置",
   history: "最近访问",
-  recent: "最近访问",
   alerts: "提醒中心",
-  task: "本机提醒",
+  task: "新建提醒",
   privacy: "本地数据与隐私",
   about: "数据来源与关于",
   confirm: "确认操作",
@@ -576,8 +580,10 @@ function Panel({ ctx, kind, x }) {
       return <ParcelsPanel ctx={ctx} />;
     case "parcel":
       return <ParcelForm ctx={ctx} p={x} />;
-    case "directory":
-      return <Directory ctx={ctx} />;
+    case "noticeDetail":
+      return <NoticeDetailPanel ctx={ctx} item={x} />;
+    case "weekPick":
+      return <WeekPickerPanel ctx={ctx} />;
     case "package":
       x = data.parcels.find((p) => p.id === x.id) || x;
       return (
@@ -640,136 +646,27 @@ function Panel({ ctx, kind, x }) {
     case "binding":
       return <NoticeSettings ctx={ctx} />;
     case "task":
-      return <TaskForm ctx={ctx} kind={x} />;
-    case "recent":
+      return <TaskForm ctx={ctx} kind={x || "日程"} />;
     case "history":
       return (
         <>
           <Recent ctx={ctx} expanded />
-          <button
-            className="danger"
-            onClick={() =>
-              confirm("清空最近访问记录？", () =>
-                finish({ history: [] }, "已清空"),
-              )
-            }
-          >
-            清空最近访问
-          </button>
-        </>
-      );
-    case "alerts":
-      return (
-        <>
-          <p>
-            {window.Connect
-              ? "Android 已接入本地通知，系统省电策略可能延迟提醒。"
-              : "网页仅在运行期间检查提醒，请保持页面打开。"}
-          </p>
-          <button className="line" onClick={() => open("settings")}>
-            <Bell size={18} />
-            <span className="grow">
-              提醒偏好设置
-              <small>上课提醒时间与系统通知权限</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-          <div className="row">
-            <button className="soft grow" onClick={() => open("task", "签到")}>
-              签到提醒
+          {data.history.length > 0 && (
+            <button
+              className="danger"
+              onClick={() =>
+                confirm("清空最近访问记录？", () =>
+                  finish({ history: [] }, "已清空"),
+                )
+              }
+            >
+              清空最近访问
             </button>
-            <button className="soft grow" onClick={() => open("task", "洗衣")}>
-              洗衣计时
-            </button>
-          </div>
-          {data.tasks
-            .filter((t) => !t.done)
-            .map((t) => (
-              <button
-                key={t.id}
-                className="line"
-                onClick={() =>
-                  finish(
-                    { tasks: data.tasks.filter((a) => a.id !== t.id) },
-                    "已移除提醒",
-                  )
-                }
-              >
-                <span>
-                  {t.title}
-                  <small>
-                    {when(t.at)} ·{" "}
-                    {t.at <= now ? "已到时" : t.kind}
-                  </small>
-                </span>
-                <span>移除</span>
-              </button>
-            ))}
-          {(data.noticeReminders || []).map((r) => (
-            <div className="noticeReminderRow" key={r.id}>
-              <button
-                className="line grow"
-                onClick={() => ctx.openOfficial(r.url, r.title)}
-              >
-                <Bell size={18} />
-                <span className="grow">
-                  {r.title}
-                  <small>
-                    {when(r.at)} · 通知提醒
-                  </small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
-              <button
-                className="removeChip"
-                onClick={() =>
-                  finish(
-                    {
-                      noticeReminders: (data.noticeReminders || []).filter(
-                        (a) => a.id !== r.id,
-                      ),
-                    },
-                    "已移除通知提醒",
-                  )
-                }
-              >
-                移除
-              </button>
-            </div>
-          ))}
-          {data.parcels
-            .filter((p) => p.remind && p.status === "待取件")
-            .map((p) => (
-              <button
-                className="line"
-                key={p.id}
-                onClick={() => open("package", p)}
-              >
-                {p.carrier} · 取件
-                <small>{when(p.remind)}</small>
-              </button>
-            ))}
-          {data.lead > 0 &&
-            classes
-              .filter((c) => c.at > now)
-              .slice(0, 5)
-              .map((c) => (
-                <button
-                  className="line"
-                  key={c.id + c.on}
-                  onClick={() => open("event", c)}
-                >
-                  {c.name}
-                  <small>
-                    {md(c.on)} {c.start} · 提前 {data.lead} 分钟
-                  </small>
-                </button>
-              ))}
-          {!ctx.due && !ctx.alarms.some((t) => t.at > now) && (
-            <p>暂无待处理提醒</p>
           )}
         </>
       );
+    case "alerts":
+      return <AlertsPanel ctx={ctx} />;
     case "privacy":
       return (
         <>
@@ -809,28 +706,15 @@ function Panel({ ctx, kind, x }) {
             </div>
           </div>
           <p>
-            面向南京信息工程大学学生的非官方校园工具。基于 MIT 开源的
-            nuist-connect 另起项目，保留课表、教务导入、快递与提醒能力，并新增官网地图、通知公告与校园直达入口。
+            面向南京信息工程大学学生的独立校园工具：聚合课表与教务导入、校历休课、取件提醒、官方地图、官网通知重点摘要与办事信息。
           </p>
-          <Head>学校官方来源</Head>
-          <div className="card">
-            {CAMPUS_LINKS.map((item) => (
-              <button
-                key={item.id}
-                className="line"
-                onClick={() => ctx.openCampus(item)}
-              >
-                <span className="grow">
-                  {item.label}
-                  <small>{item.sub}</small>
-                </span>
-                <ChevronRight />
-              </button>
-            ))}
+          <Head>数据与边界</Head>
+          <div className="card sourceNotes">
+            <div><b>地图与通知</b><small>南信大官方地图与信息公告栏公开页面，内容以学校原文为准。</small></div>
+            <div><b>校历与节假日</b><small>自动读取学校公开校历，休课日自动暂停课程与上课提醒。</small></div>
+            <div><b>账号与隐私</b><small>不保存统一身份认证账号密码；课表、取件码与提醒仅存本机加密存储。</small></div>
+            <div><b>开源说明</b><small>基于 MIT 许可的 nuist-connect 另起项目并独立重构；本项目同样遵循 MIT 开源协议。</small></div>
           </div>
-          <small>
-            学校页面与接口可能调整，具体安排以南京信息工程大学官网发布为准。
-          </small>
         </>
       );
     case "confirm":
@@ -861,11 +745,37 @@ function App({ seed }) {
     [selected, select] = useState(dateKey(new Date())),
     [themeMode, setThemeMode] = useState("light"),
     [toast, tell] = useState(""),
+    [keyboard, setKeyboard] = useState(false),
     [failed, fail] = useState(false);
   let timer = useRef(),
     last = useRef(Date.now()),
     calendarFetch = useRef(null),
+    lastBarsMode = useRef(""),
+    dataRef = useRef(data),
     sheet = useRef();
+  dataRef.current = data;
+  useEffect(() => {
+    // 一次性剔除旧版本遗留的无用字段（如已淘汰的承运商编码目录），避免继续写入本地加密库。
+    set((d) => {
+      if (!d.directory && d.adaptive === undefined) return d;
+      const { directory, adaptive, ...rest } = d;
+      return rest;
+    });
+    function onFocusIn(e) {
+      if (e.target?.matches?.("input, textarea, select")) setKeyboard(true);
+    }
+    function onFocusOut() {
+      setTimeout(() => {
+        if (!document.activeElement?.matches?.("input, textarea, select")) setKeyboard(false);
+      }, 80);
+    }
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
   function ensureCalendar(force = false) {
     const cal = data.calendar;
     const fresh =
@@ -977,7 +887,7 @@ function App({ seed }) {
   function finish(delta, message) {
     update(delta);
     push([]);
-    tip(message);
+    if (message) tip(message);
   }
   function go(i, date) {
     if (i === 1) select(date || today);
@@ -1070,6 +980,157 @@ function App({ seed }) {
       tip("请长按内容复制");
     }
   }
+  function markRead(item) {
+    const key = item?.id || item?.url;
+    if (!key) return;
+    set((d) =>
+      (d.readNotices || []).includes(key)
+        ? d
+        : { ...d, readNotices: markNoticeRead(d.readNotices, key) },
+    );
+  }
+  function markAllRead(ids) {
+    set((d) => {
+      const set = new Set(d.readNotices || []);
+      for (const key of ids || []) if (key) set.add(key);
+      return { ...d, readNotices: [...set].slice(0, 1000) };
+    });
+    tip("当前列表已全部标为已读");
+  }
+  function toggleSaveNotice(item) {
+    const was = isNoticeSaved(dataRef.current.savedNotices, item);
+    set((d) => ({
+      ...d,
+      savedNotices: toggleSavedNotice(d.savedNotices, item),
+    }));
+    tip(was ? "已取消收藏" : "已收藏到「我的收藏」");
+  }
+  function openNotice(item) {
+    if (!item?.url) return;
+    markRead(item);
+    log({
+      kind: "notice",
+      id: item.id || item.url,
+      title: item.title,
+      url: item.url,
+      at: Date.now(),
+    });
+    open("noticeDetail", item);
+  }
+  async function shareNotice(item) {
+    const text = `${item.title || "校园通知"}\n${item.url || ""}`.trim();
+    try {
+      if (window.Connect?.shareText) {
+        window.Connect.shareText(item.title || "校园通知", text);
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ title: item.title || "校园通知", text });
+        return;
+      }
+    } catch {
+      // 用户取消系统分享时无需报错。
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      tip("已复制通知标题与链接，可直接粘贴分享");
+    } catch {
+      tip("请复制上方原文链接进行分享");
+    }
+  }
+  function completeTask(taskId) {
+    set((d) => ({
+      ...d,
+      tasks: (d.tasks || []).map((t) => (t.id === taskId ? { ...t, done: true } : t)),
+    }));
+    tip("已完成这条提醒");
+  }
+  function deleteTask(taskId) {
+    set((d) => ({ ...d, tasks: (d.tasks || []).filter((t) => t.id !== taskId) }));
+    tip("已删除提醒");
+  }
+  function clearDoneTasks() {
+    set((d) => ({ ...d, tasks: (d.tasks || []).filter((t) => !t.done) }));
+    tip("已清理已完成记录");
+  }
+  function removeNoticeReminder(reminderId) {
+    set((d) => ({
+      ...d,
+      noticeReminders: (d.noticeReminders || []).filter((r) => r.id !== reminderId),
+    }));
+    tip("已移除通知提醒");
+  }
+  function cancelParcelReminder(parcelId) {
+    set((d) => ({
+      ...d,
+      parcels: (d.parcels || []).map((p) => (p.id === parcelId ? { ...p, remind: 0 } : p)),
+    }));
+    tip("已取消该包裹的提醒");
+  }
+  function addQuickTask(title, kind, offsetMs) {
+    permission().catch(() => {});
+    set((d) => ({
+      ...d,
+      tasks: [{ id: id(), kind, title, at: Date.now() + offsetMs }, ...(d.tasks || [])],
+    }));
+    tip(`已添加「${title}」`);
+  }
+  function handleRoute(route) {
+    if (!route) return;
+    if (route.startsWith("schedule:")) {
+      const date = route.slice(9);
+      select(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : dateKey(new Date()));
+      tab(1);
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (route.startsWith("panel:")) {
+      const kind = route.slice(6);
+      if (kind === "parcels" || kind === "alerts") {
+        push([{ kind }]);
+        return;
+      }
+    }
+    if (route.startsWith("parcel:")) {
+      const pid = decodeURIComponent(route.slice(7));
+      const parcel = (dataRef.current.parcels || []).find((p) => String(p.id) === pid);
+      push(parcel ? [{ kind: "package", x: parcel }] : [{ kind: "parcels" }]);
+      return;
+    }
+    if (route.startsWith("notice:")) {
+      const url = decodeURIComponent(route.slice(7));
+      const d = dataRef.current;
+      const rem = (d.noticeReminders || []).find((r) => r.url === url);
+      const cached = Object.values(d.noticeCache || {})
+        .flatMap((c) => (Array.isArray(c?.items) ? c.items : []))
+        .find((i) => i.url === url);
+      const item =
+        cached || {
+          id: url,
+          title: rem?.title || "校园通知",
+          url,
+          date: rem?.sourceDate || "",
+        };
+      markRead(item);
+      push([{ kind: "noticeDetail", x: item }]);
+    }
+  }
+  useEffect(() => {
+    function pollRoute() {
+      try {
+        const route = window.Connect?.consumeRoute?.();
+        if (route) handleRoute(route);
+      } catch {}
+    }
+    pollRoute();
+    const timer = setInterval(pollRoute, 1200);
+    document.addEventListener("visibilitychange", pollRoute);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", pollRoute);
+    };
+  }, []);
   let ctx = {
     data,
     now,
@@ -1095,6 +1156,17 @@ function App({ seed }) {
     openLife,
     cacheNotices,
     dismiss: () => push([]),
+    markRead,
+    markAllRead,
+    toggleSaveNotice,
+    openNotice,
+    shareNotice,
+    completeTask,
+    deleteTask,
+    clearDoneTasks,
+    removeNoticeReminder,
+    cancelParcelReminder,
+    addQuickTask,
     due,
     alarms,
     confirm: (message, action) => open("confirm", { message, action }),
@@ -1104,7 +1176,7 @@ function App({ seed }) {
     return () => clearInterval(i);
   }, []);
   useEffect(() => {
-    const { pendingAck, ...snapshot } = data;
+    const { pendingAck, directory, adaptive, ...snapshot } = data;
     save(snapshot)
       .then(() => {
         fail(false);
@@ -1125,8 +1197,8 @@ function App({ seed }) {
   useEffect(() => {
     for (let t of alarms)
       if (t.at <= now && t.at > last.current) {
-        tip(t.label + " · 时间到了");
-        alertNow(t.label).catch(() => {});
+        tip((t.title || t.label) + " · 时间到了");
+        alertNow(t).catch(() => {});
       }
     last.current = now;
   }, [now]);
@@ -1147,7 +1219,10 @@ function App({ seed }) {
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", mode === "dark" ? "#101512" : "#f4f0e6");
       try {
-        window.Connect?.setSystemBars?.(mode === "dark");
+        if (lastBarsMode.current !== mode || lastBarsMode.current === "") {
+          window.Connect?.setSystemBars?.(mode === "dark");
+          lastBarsMode.current = mode;
+        }
       } catch {}
     }
     apply();
@@ -1190,10 +1265,11 @@ function App({ seed }) {
   let Page = [Home, Schedule, Campus, Profile][page];
   return (
     <>
-      <main inert={!!top} key={page}>
+      <main className="pageMain" inert={!!top} key={page}>
         <Page ctx={ctx} />
       </main>
-      <nav inert={!!top}>
+      <nav inert={!!top} className={keyboard ? "kbdHide" : ""}>
+        <i className="dockThumb" style={{ transform: `translateX(${page * 100}%)` }} />
         {[House, CalendarDays, Compass, UserRound].map((Icon, i) => (
           <button
             key={i}
@@ -1220,6 +1296,7 @@ function App({ seed }) {
             aria-modal="true"
             ref={sheet}
           >
+            <i className="sheetGrabber" />
             <div className="bar">
               {stack.length > 1 && (
                 <button className="circle" aria-label="返回" onClick={back}>
@@ -1246,8 +1323,9 @@ function App({ seed }) {
         </div>
       )}
       {(toast || failed) && (
-        <div className="toast" role="status">
-          {failed ? "本机保存失败，请检查存储空间" : toast}
+        <div className="toast" role="status" key={failed ? "__failed" : toast}>
+          <Info size={15} />
+          <span>{failed ? "本机保存失败，请检查存储空间" : toast}</span>
         </div>
       )}
     </>
@@ -1257,7 +1335,11 @@ function App({ seed }) {
 load()
   .then((seed) =>
     createRoot(document.getElementById("root"), {
-      onUncaughtError: () => window.startupFailed("UI"),
+      onUncaughtError: (err, info) => {
+        try { window.__lastCrash = String(err?.stack || err) + "\n" + String(info?.componentStack || ""); } catch {}
+        console.error("信大校园界面异常", err, info?.componentStack);
+        window.startupFailed("UI");
+      },
     }).render(<App seed={seed} />),
   )
   .catch((e) => {

@@ -285,11 +285,11 @@ export function fetchNotices(categoryId = "student") {
 /** 从官网通知详情页 HTML 中提取正文纯文本（去掉导航、脚本与页脚等噪声）。 */
 export function extractNoticeText(html) {
   let raw = String(html || "");
-  const start = raw.search(/id=["']vsb_content["']/i);
-  if (start >= 0) {
-    raw = raw.slice(start);
+  const openTag = /<(?:div|section|article)\b[^>]*\bid=["']vsb_content["'][^>]*>/i.exec(raw);
+  if (openTag) {
+    raw = raw.slice(openTag.index + openTag[0].length);
     const stop = raw.search(
-      /<(?:div|section)[^>]+class=["'][^"']*(?:foot|footer|bottom|related|share|print)[^"']*["']/i,
+      /<(?:div|section|footer)\b[^>]+(?:class=["'][^"']*(?:foot|footer|bottom|related|share|print)[^"']*["']|id=["'][^"']*(?:foot|share)[^"']*["'])/i,
     );
     if (stop > 0) raw = raw.slice(0, stop);
   }
@@ -304,14 +304,3 @@ export async function fetchNoticeDetail(url) {
   return text;
 }
 
-/** 生成「校园快讯」优先使用的摘要条目。 */
-export function pickCampusBrief(items = []) {
-  if (!Array.isArray(items) || !items.length) return null;
-  return (
-    items.find((item) =>
-      /寒假|暑假|放假|节假日|校历|开学|报到|调休/.test(item.title || ""),
-    ) ||
-    items.find((item) => item.important) ||
-    items[0]
-  );
-}

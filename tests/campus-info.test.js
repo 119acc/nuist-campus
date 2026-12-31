@@ -105,7 +105,11 @@ test("通知提醒进入提醒中心并随备份导出恢复", () => {
     ],
   };
   const list = reminders(data, []);
-  assert.deepEqual(list, [{ at: 2000, label: "通知提醒", id: "n1" }]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].at, 2000);
+  assert.equal(list[0].label, "通知提醒");
+  assert.equal(list[0].title, "评教截止");
+  assert.equal(list[0].route, "notice:https%3A%2F%2Fexample.invalid%2Fn1");
   assert.equal(alarmWindow(list, 1000).length, 1);
   const snapshot = makeBackup(data, new Date("2026-12-31T09:00:00Z"));
   const parsed = parseBackup(JSON.stringify(snapshot));

@@ -1,20 +1,42 @@
+import { when } from "./format.js";
+
 export function reminders(data, all) {
   return [
-    ...data.tasks
+    ...(data.tasks || [])
       .filter((t) => !t.done)
-      .map((t) => ({ at: t.at, label: t.kind + "提醒", id: t.id })),
+      .map((t) => ({
+        at: t.at,
+        label: (t.kind || "日程") + "提醒",
+        title: t.title || (t.kind || "日程") + "提醒",
+        body: (t.kind || "日程") + "提醒 · " + when(t.at),
+        route: "panel:alerts",
+        id: t.id,
+      })),
     ...(data.noticeReminders || []).map((r) => ({
       at: r.at,
       label: "通知提醒",
+      title: r.title,
+      body: "通知提醒 · 点击查看摘要与原文",
+      route: "notice:" + encodeURIComponent(r.url || ""),
       id: r.id,
     })),
-    ...data.parcels
+    ...(data.parcels || [])
       .filter((p) => p.status === "待取件" && p.remind)
-      .map((p) => ({ at: p.remind, label: "取件提醒", id: p.id })),
+      .map((p) => ({
+        at: p.remind,
+        label: "取件提醒",
+        title: (p.carrier || "快递") + " · 取件提醒",
+        body: p.address || "点击查看取件码与驿站位置",
+        route: "parcel:" + encodeURIComponent(p.id || ""),
+        id: p.id,
+      })),
     ...(data.lead
-      ? all.map((c) => ({
+      ? (all || []).map((c) => ({
           at: c.at - data.lead * 60000,
           label: "上课提醒",
+          title: "上课提醒 · " + c.name,
+          body: c.start + " 上课" + (c.room ? " · " + c.room : " · 点击查看课表"),
+          route: "schedule:" + c.on,
           id: c.id + c.on,
         }))
       : []),
@@ -45,13 +67,16 @@ export async function permission() {
   let access = await Notification.requestPermission();
   if (access !== "granted") throw Error("请在系统设置中允许通知");
 }
-export async function alertNow(title) {
+export async function alertNow(item) {
   if (!window.Connect && window.Notification?.permission === "granted") {
+    const obj = typeof item === "string" ? { title: item, body: "打开信大校园查看详情" } : item || {};
+    const title = "信大校园 · " + (obj.title || obj.label || "提醒");
+    const body = obj.body || "打开信大校园查看详情";
     let reg = await navigator.serviceWorker?.getRegistration();
     if (reg)
-      await reg.showNotification("信大校园 · " + title, {
-        body: "打开信大校园查看详情",
+      await reg.showNotification(title, {
+        body,
       });
-    else new Notification("信大校园 · " + title);
+    else new Notification(title, { body });
   }
 }

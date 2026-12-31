@@ -4,9 +4,15 @@ import {
   ArrowUpRight,
   Map,
   Search,
-  ChevronRight,
   Megaphone,
   Bell,
+  Sparkles,
+  Star,
+  Tag,
+  X,
+  Plus,
+  CheckCheck,
+  ExternalLink,
 } from "lucide-react";
 import {
   CAMPUS_LINKS,
@@ -16,9 +22,24 @@ import {
   noticeDeadlineLikely,
   noticeFocus,
 } from "./official";
+import {
+  WATCH_PRESETS,
+  cleanKeywords,
+  isNoticeSaved,
+  mergeNoticeLists,
+  matchesKeywords,
+} from "./notices-local";
 import { Head, LinkIcon } from "./pages";
 
 const STALE = 30 * 60 * 1000;
+const WATCH_STALE = 10 * 60 * 1000;
+const WATCH_SOURCES = ["jxks", "dzsw", "xyhd", "zsjy", "cxcy"];
+const TABS = [
+  NOTICE_CATEGORIES[0],
+  { id: "watch", label: "我的关注" },
+  { id: "saved", label: "我的收藏" },
+  ...NOTICE_CATEGORIES.slice(1),
+];
 
 export default function Campus({ ctx }) {
   const [category, setCategory] = useState("student");
@@ -27,16 +48,47 @@ export default function Campus({ ctx }) {
   const [expanded, setExpanded] = useState(false);
   const [focusOnly, setFocusOnly] = useState(false);
   const [q, setQ] = useState("");
+  const [kwInput, setKwInput] = useState("");
   const request = useRef(0);
-  const cache = ctx.data.noticeCache?.[category];
-  const items = cache?.items || [];
+  const cacheRef = useRef(ctx.data.noticeCache);
+  cacheRef.current = ctx.data.noticeCache;
 
-  async function load() {
+  const keywords = useMemo(
+    () => cleanKeywords(ctx.data.watchKeywords || []),
+    [ctx.data.watchKeywords],
+  );
+  const keywordsKey = keywords.join("|");
+  const readSet = useMemo(() => new Set(ctx.data.readNotices || []), [ctx.data.readNotices]);
+  const savedList = ctx.data.savedNotices || [];
+  const poolItems = ctx.data.noticeCache?.watchPool?.items || [];
+  const items = useMemo(() => {
+    if (category === "saved") return savedList;
+    if (category === "watch")
+      return mergeNoticeLists([poolItems]).filter((item) => matchesKeywords(item, keywords));
+    return ctx.data.noticeCache?.[category]?.items || [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, poolItems, keywordsKey, savedList, ctx.data.noticeCache]);
+
+  async function load(force = false) {
+    if (category === "saved") return;
+    if (category === "watch" && !keywords.length) return;
     const id = ++request.current;
     const cat = category;
     setLoading(true);
     setError("");
     try {
+      if (cat === "watch") {
+        const lists = await Promise.all(
+          WATCH_SOURCES.map((source) =>
+            fetchNotices(source).catch(() => cacheRef.current?.[source]?.items || []),
+          ),
+        );
+        const pool = mergeNoticeLists(lists);
+        if (request.current !== id) return;
+        if (!pool.length) throw Error("暂时未能读取关注来源通知，请稍后重试");
+        ctx.cacheNotices("watchPool", { at: Date.now(), items: pool });
+        return;
+      }
       const list = await fetchNotices(cat);
       if (request.current === id)
         ctx.cacheNotices(cat, { at: Date.now(), items: list });
@@ -49,35 +101,56 @@ export default function Campus({ ctx }) {
 
   useEffect(() => {
     setExpanded(false);
-    setQ("");
-    const saved = ctx.data.noticeCache?.[category];
-    if (!saved || Date.now() - saved.at > STALE) load();
-    const timer = setInterval(
-      () => {
-        const latest = ctx.data.noticeCache?.[category];
-        if (!latest || Date.now() - latest.at > STALE) load();
-      },
-      5 * 60 * 1000,
-    );
+    setError("");
+    const saved = ctx.data.noticeCache?.[category === "watch" ? "watchPool" : category];
+    const limit = category === "watch" ? WATCH_STALE : STALE;
+    if (category !== "saved" && (!saved || Date.now() - saved.at > limit)) load();
+    const timer = setInterval(() => {
+      const latest = ctx.data.noticeCache?.[category === "watch" ? "watchPool" : category];
+      if (category !== "saved" && (!latest || Date.now() - latest.at > limit)) load();
+    }, 5 * 60 * 1000);
     return () => clearInterval(timer);
-  }, [category, ctx.data.noticeCache]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, keywordsKey]);
 
   const matched = useMemo(() => {
+    let list = items;
     const text = q.trim().toLowerCase();
-    if (!text) return items;
-    return items.filter((item) =>
-      [item.title, item.org, item.category]
-        .join(" ")
-        .toLowerCase()
-        .includes(text),
-    );
-  }, [items, q]);
-  const shown = useMemo(
-    () => (focusOnly ? matched.filter((item) => noticeFocus(item)) : matched),
-    [matched, focusOnly],
-  );
-  const visible = shown.slice(0, expanded ? shown.length : 8);
+    if (text)
+      list = list.filter((item) =>
+        [item.title, item.org, item.category]
+          .join(" ")
+          .toLowerCase()
+          .includes(text),
+      );
+    if (focusOnly) list = list.filter((item) => noticeFocus(item));
+    return list;
+  }, [items, q, focusOnly]);
+
+  const unreadInShown = matched.filter(
+    (item) => !readSet.has(item.id || item.url),
+  ).length;
+  const visible = matched.slice(0, expanded ? matched.length : 8);
   const mapLink = CAMPUS_LINKS.find((item) => item.id === "map");
+
+  function addKeyword(raw) {
+    const clean = cleanKeywords([raw])[0];
+    if (!clean) return;
+    if (keywords.includes(clean)) {
+      ctx.tip("这个关键词已经在关注列表中");
+      return;
+    }
+    if (keywords.length >= 8) {
+      ctx.tip("最多同时关注 8 个关键词");
+      return;
+    }
+    ctx.update({ watchKeywords: [...keywords, clean] });
+    setKwInput("");
+  }
+
+  function removeKeyword(word) {
+    ctx.update({ watchKeywords: keywords.filter((w) => w !== word) });
+  }
 
   return (
     <>
@@ -88,12 +161,12 @@ export default function Campus({ ctx }) {
         </div>
         <button
           className="chip"
-          onClick={() => load()}
-          disabled={loading}
+          onClick={() => load(true)}
+          disabled={loading || category === "saved"}
           aria-label="刷新官网通知"
         >
           <RefreshCw size={16} className={loading ? "spin" : ""} />
-          {loading ? "读取中" : "刷新"}
+          {category === "saved" ? "本机" : loading ? "读取中" : "刷新"}
         </button>
       </header>
 
@@ -104,28 +177,36 @@ export default function Campus({ ctx }) {
             <small>官方校园地图 · 3D 校园 GIS</small>
             <h2>南信大校园地图</h2>
           </div>
-          <button
-            className="mapOpenBtn"
-            onClick={() => ctx.openCampus(mapLink)}
-          >
+          <button className="mapOpenBtn" onClick={() => ctx.openCampus(mapLink)}>
             <Map size={15} />
             打开地图
             <ArrowUpRight size={13} />
           </button>
         </div>
-        <p className="mapHeroDesc">
-          教学楼 · 食堂 · 驿站 · 地铁站，一张地图都能找到
-        </p>
+        <p className="mapHeroDesc">教学楼 · 食堂 · 驿站 · 地铁站，一张地图都能找到</p>
       </section>
 
-      <Head
-        action="官网原文"
-        onClick={() => ctx.openOfficial(OFFICIAL.bulletin, "通知公告")}
-      >
-        南信大通知
-      </Head>
+      <div className="noticeSectionHead">
+        <h2>南信大通知</h2>
+        <div className="grow" />
+        {unreadInShown > 0 && category !== "saved" && (
+          <button type="button" className="textAction" onClick={() => ctx.markAllRead(matched.map((i) => i.id || i.url))}>
+            <CheckCheck size={14} />
+            全部已读
+          </button>
+        )}
+        <button
+          type="button"
+          className="textAction"
+          onClick={() => ctx.openOfficial(OFFICIAL.bulletin, "通知公告")}
+        >
+          官网原文
+          <ExternalLink size={13} />
+        </button>
+      </div>
+
       <div className="chips" role="tablist" aria-label="通知栏目">
-        {NOTICE_CATEGORIES.map((c) => (
+        {TABS.map((c) => (
           <button
             key={c.id}
             role="tab"
@@ -133,13 +214,84 @@ export default function Campus({ ctx }) {
             className={category === c.id ? "active" : ""}
             onClick={() => {
               setCategory(c.id);
-              setFocusOnly(false);
+              setExpanded(false);
             }}
           >
+            {c.id === "saved" && <Star size={12} />}
+            {c.id === "watch" && <Tag size={12} />}
             {c.label}
+            {c.id === "saved" && savedList.length > 0 && <span className="miniCount">{savedList.length}</span>}
           </button>
         ))}
       </div>
+
+      {category === "watch" && (
+        <div className="card watchCard">
+          <div className="watchHead">
+            <span>
+              <Tag size={14} />
+              关注关键词
+            </span>
+            <small>{keywords.length}/8 · 命中任一即展示</small>
+          </div>
+          {keywords.length > 0 ? (
+            <div className="watchTags">
+              {keywords.map((word) => (
+                <span key={word} className="watchTag">
+                  {word}
+                  <button
+                    type="button"
+                    aria-label={"移除关注词 " + word}
+                    onClick={() => removeKeyword(word)}
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="watchEmpty">添加你关心的关键词，自动聚合多个官网栏目中的相关通知。</p>
+          )}
+          {keywords.length < 8 && (
+            <>
+              <div className="watchInputRow">
+                <input
+                  value={kwInput}
+                  maxLength={12}
+                  placeholder="如 奖学金、选课、推免"
+                  aria-label="新增关注关键词"
+                  onChange={(e) => setKwInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addKeyword(kwInput);
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="soft"
+                  disabled={!kwInput.trim()}
+                  onClick={() => addKeyword(kwInput)}
+                >
+                  <Plus size={15} />
+                  添加
+                </button>
+              </div>
+              <div className="watchPresets">
+                {WATCH_PRESETS.filter((w) => !keywords.includes(w))
+                  .slice(0, 6)
+                  .map((word) => (
+                    <button type="button" key={word} onClick={() => addKeyword(word)}>
+                      + {word}
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="noticeTools">
         <label className="search grow">
           <Search size={18} />
@@ -148,6 +300,11 @@ export default function Campus({ ctx }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
+          {q && (
+            <button type="button" className="searchClear" aria-label="清空搜索" onClick={() => setQ("")}>
+              <X size={14} />
+            </button>
+          )}
         </label>
         <button
           type="button"
@@ -158,57 +315,62 @@ export default function Campus({ ctx }) {
             setExpanded(false);
           }}
         >
-          <Bell size={14} />
-          {focusOnly ? "重点中" : "只看重点"}
+          <Sparkles size={13} />
+          只看重点
         </button>
       </div>
 
       {error && (
-        <div className="card noticeError">
+        <div className="card noticeError" role="alert">
           <p>{error}</p>
-          <button className="soft" onClick={() => load()}>
+          <button className="soft" onClick={() => load(true)}>
             重新读取
           </button>
         </div>
       )}
+
       {loading && !items.length && (
-        <div className="card blank">
-          <RefreshCw size={17} className="spin" />
-          正在读取官网通知…
+        <div className="card noticeSkeletonList" role="status" aria-label="正在读取通知">
+          {[0, 1, 2, 3].map((n) => (
+            <div className="noticeSkeletonRow" key={n}>
+              <i className="skMeta" />
+              <i className="skTitle" />
+            </div>
+          ))}
         </div>
       )}
-      {!loading && !items.length && !error && (
+
+      {!loading && !error && !items.length && (
+        <div className="card blank">
+          <Megaphone size={20} />
+          {category === "watch"
+            ? keywords.length
+              ? "暂未在聚合通知中找到匹配你关注词的内容，可尝试更换关键词"
+              : "先添加至少一个关注关键词"
+            : category === "saved"
+              ? "还没有收藏通知；点通知右侧的星标即可保存到这里"
+              : "暂时没有读取到通知"}
+        </div>
+      )}
+
+      {!loading && items.length > 0 && !matched.length && (
         <div className="card blank">
           <Megaphone size={18} />
-          暂时没有读取到通知
+          {focusOnly ? "当前筛选下没有重点通知" : "没有匹配当前搜索条件的通知"}
         </div>
       )}
-      {!loading && items.length > 0 && !shown.length && (
-        <div className="card blank">
-          <Megaphone size={18} />
-          {focusOnly ? "当前筛选下没有重点通知" : "没有匹配的通知"}
-        </div>
-      )}
+
       {visible.length > 0 && (
         <div className="card noticeList">
           {visible.map((item) => {
             const deadline = noticeDeadlineLikely(item.title);
-            const canRemind = noticeFocus(item);
+            const saved = isNoticeSaved(savedList, item);
+            const unread = !readSet.has(item.id || item.url);
             return (
-              <div key={item.id} className="noticeItem">
-                <button
-                  className="noticeMain"
-                  onClick={() => {
-                    ctx.log({
-                      kind: "notice",
-                      id: item.id,
-                      title: item.title,
-                      at: Date.now(),
-                    });
-                    ctx.openOfficial(item.url, item.title);
-                  }}
-                >
+              <div key={item.id || item.url} className="noticeItem">
+                <button className="noticeMain" onClick={() => ctx.openNotice(item)}>
                   <span className="noticeMeta">
+                    {unread && category !== "saved" && <i className="unreadDot" aria-label="未读" />}
                     <em className={"tag " + (item.tag === "假期" ? "hot" : "")}>
                       {item.tag || item.category || "通知"}
                     </em>
@@ -218,35 +380,39 @@ export default function Campus({ ctx }) {
                       {item.org ? " · " + item.org : ""}
                     </small>
                   </span>
-                  <b>{item.title}</b>
-                  {!canRemind && <ChevronRight size={16} />}
+                  <b className={unread && category !== "saved" ? "unreadTitle" : ""}>{item.title}</b>
                 </button>
-                {canRemind && (
+                <div className="noticeQuickActions">
                   <button
                     type="button"
-                    className="noticeRemindBtn"
+                    className={"noticeIconBtn" + (saved ? " starred" : "")}
+                    aria-label={saved ? "取消收藏：" + item.title : "收藏通知：" + item.title}
+                    onClick={() => ctx.toggleSaveNotice(item)}
+                  >
+                    <Star size={15} fill={saved ? "currentColor" : "none"} />
+                  </button>
+                  <button
+                    type="button"
+                    className="noticeIconBtn"
                     aria-label={"为通知设置提醒：" + item.title}
                     onClick={() => ctx.open("noticeRemind", item)}
                   >
-                    <Bell size={13} />
-                    设提醒
+                    <Bell size={14} />
                   </button>
-                )}
+                </div>
               </div>
             );
           })}
         </div>
       )}
-      {shown.length > 8 && (
-        <button
-          className="soft expandBtn"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "收起通知" : `展开全部 ${shown.length} 条`}
+
+      {matched.length > 8 && (
+        <button className="soft expandBtn" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "收起通知" : `展开全部 ${matched.length} 条`}
         </button>
       )}
       <small className="noticeFoot">
-        数据来自南信大信息公告栏，约每 30 分钟自动更新；以学校官网原文为准。「只看重点」筛选假期、校历与报名 / 评教 / 选课等通知，可点「设提醒」添加本机提醒；官方服务与生活入口在「我的」。
+        来自南信大信息公告栏，点开可看重点摘要、收藏或设提醒；约每 30 分钟自动更新，具体安排以学校官网原文为准。
       </small>
       <footer>校园地图与通知均来自南信大官方公开页面</footer>
     </>

@@ -101,6 +101,13 @@ export function assignCourseColors(courses) {
   });
 }
 
+/** 给待导入课程配色：参考现有课表的用色分布与已存颜色，保证同名同色且尽量不撞色。 */
+export function assignColorsAgainst(existing, incoming) {
+  const base = assignCourseColors(existing || []);
+  const all = assignCourseColors([...base, ...(incoming || [])]);
+  return all.slice(base.length);
+}
+
 /** 把一门课（同名全部记录）改成指定颜色，用于手动调色。 */
 export function recolorCourse(courses, name, color) {
   if (!isValidColor(color)) return courses;

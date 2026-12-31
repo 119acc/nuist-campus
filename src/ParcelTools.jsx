@@ -70,9 +70,7 @@ export function NoticeEntry({ ctx }) {
   return (
     <button className="line" onClick={() => ctx.open("binding")}>
       <Bell size={18} />
-      <span className="grow">
-        {native ? "自动识别取件通知" : "取件通知与查物流"}
-      </span>
+      <span className="grow">取件通知设置</span>
       <small>
         {native
           ? s.enabled && s.access
@@ -82,7 +80,7 @@ export function NoticeEntry({ ctx }) {
               : "未开启"
           : "使用说明"}
       </small>
-      <ChevronRight />
+      <ChevronRight size={16} />
     </button>
   );
 }
@@ -101,9 +99,21 @@ export function NoticeSettings({ ctx }) {
     <>
       {native ? (
         <>
-          <h2>自动识别取件通知</h2>
+          <div className="card parcelBindHero">
+            <div className={"parcelBindDot" + (s.enabled && s.access ? " on" : "")} />
+            <div className="grow">
+              <b>
+                {s.enabled && s.access
+                  ? "取件通知自动识别已运行"
+                  : s.enabled
+                    ? "已开启开关，等待系统授权"
+                    : "自动识别未开启"}
+              </b>
+              <small>只在手机本地识别取件码与驿站，不上传通知原文</small>
+            </div>
+          </div>
           <p>
-            系统通知使用权允许读取所有通知。信大校园只识别菜鸟、顺丰速运、淘宝、京东和拼多多的新取件通知。短信通知需单独开启，不读取收件箱。
+            系统通知使用权允许读取通知。本应用只识别菜鸟、顺丰速运、淘宝、京东和拼多多的新取件通知；短信通知需单独开启，不读取收件箱。
           </p>
           <p>
             仅在本机提取取件码、快递公司、驿站和单号，不保存原文。通知被隐藏或没有取件码时，请手动添加。
@@ -175,12 +185,14 @@ export function NoticeSettings({ ctx }) {
           <p>网页版和桌面版支持手动粘贴。自动识别新通知需要安装 Android 版。</p>
         </>
       )}
-      <p>
-        在包裹详情中点击「复制单号并打开」，进入菜鸟或快递公司官网后粘贴单号。无需购买查件服务。
-      </p>
-      <button className="soft" onClick={() => ctx.open("parcel")}>
-        手动添加快递
-      </button>
+      <div className="row parcelBottomActions">
+        <button className="soft grow" onClick={() => ctx.open("parcels")}>
+          查看我的快递
+        </button>
+        <button className="primary grow" onClick={() => ctx.open("parcel")}>
+          手动添加
+        </button>
+      </div>
     </>
   );
 }
