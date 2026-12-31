@@ -2,7 +2,7 @@
 
 面向南京信息工程大学学生的非官方校园信息与生活工具。项目基于 [`ethanliaa/nuist-connect`](https://github.com/ethanliaa/nuist-connect)（MIT）另起的新项目，原参考仓库保留不改动；页面骨架、信息架构、视觉体系与核心逻辑均已独立重构。
 
-**当前版本：v1.4.1（versionCode 9，2026-12-31）**
+**当前版本：v1.4.2（versionCode 10，2026-12-31）**
 
 ![信大校园首页](docs/preview.png)
 
@@ -25,6 +25,8 @@
 ![新提醒中心](docs/alerts-panel.png)
 
 ![内嵌官网浏览器](docs/native-browser.png)
+
+![校园邮箱内嵌登录首屏](docs/mail-login.png)
 
 ## 安装包说明
 
@@ -142,7 +144,7 @@
 
 ```powershell
 npm.cmd install
-npm.cmd test        # 当前 56 项单元测试全部通过（含版本号四端一致性校验）
+npm.cmd test        # 当前 57 项单元测试全部通过（含版本号四端一致性校验）
 npm.cmd run build   # 生成 dist/ 与离线 Service Worker
 ```
 
@@ -173,7 +175,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROI
 .\android\build.ps1
 ```
 
-产物：`android/NUIST-Campus.apk`（v1.4.1 / versionCode 9）。
+产物：`android/NUIST-Campus.apk`（v1.4.2 / versionCode 10）。
 
 - `android/release.properties` 与 `android/keystore/release.jks` 存在时自动使用发布密钥签名（脚本内置 `apksigner verify` 校验）；这些文件只保存在本机并已加入 `.gitignore`，请自行备份。
 - 未配置发布密钥时退回 debug 签名，只适合本机测试。
@@ -200,6 +202,11 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROI
 
 ## 更新记录
 
+- **v1.4.2（2026-12-31，versionCode 10）**：
+  - 修复「我的 → 校园邮箱」在 App 内难打开/难登录的问题：确认学校官方个人邮箱入口 `https://mail.nuist.edu.cn/`（腾讯企业云邮箱，全体师生通用，默认账号 `学号@nuist.edu.cn`，密码同融合门户，登录统一走学校统一身份认证）。
+  - 统一认证页在 App 内自动做纯视觉首屏适配：解除原页 `position: fixed` 锁屏与嵌套小滚动框、收起空白校徽块、收紧输入框间距，让学号、密码、验证码图片与「登录」按钮首屏完整可见；支持软键盘回车/完成直接触发官方原登录函数（不读取、不存储账号密码）。
+  - 内嵌浏览器 UA 去除 `Version/4.0` 老旧标识但保留当前内核 Chrome Mobile 版本，减少企业邮箱 Webmail 浏览器过旧提示；混合内容策略与教务窗口对齐为 `MIXED_CONTENT_ALWAYS_ALLOW` 兼容认证后 `http://` 邮箱回跳；保持单窗口模式自动在当前内嵌窗口接管 `target="_blank"` / `window.open` 新窗口；首次打开带中文优先 `Accept-Language`；工具栏保留「浏览器」按钮作为重型 Webmail 的系统浏览器兜底。
+  - 自动化验证：57 项单元测试全过；模拟器实测登录按钮完整落于首屏、回车触发官方按钮点击、`window.open` 不产生残留窗口也不跳外部浏览器。
 - **v1.4.1（2026-12-31，versionCode 9）**：
   - 统一服务打开规则：放宽内嵌浏览器到所有合法 HTTP/HTTPS 链接（含就业网 `91job.org.cn`、教育在线 `chaoxing.com` 与 `http://` 选课链接），内嵌窗口内外链点击留在内嵌窗口继续浏览；「校历」「图书馆」保留本地卡片并在副标题说明，其余官方服务直接内嵌打开。
   - 附件下载链路：新增基于后台 HttpURLConnection + MediaStore.Downloads 的原生下载器（不依赖系统 DownloadManager 的网络 VALIDATED 判定，避免国内 `!` 网络下任务卡死），携带 Cookie/Referer、完成通知点击打开文件；PDF 链接点击直接下载到系统「下载」目录。

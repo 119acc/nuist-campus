@@ -71,3 +71,14 @@ test("学业指南搜索支持中英文、关键词匹配与空结果处理", ()
   assert.equal(getGuideItem("studentCard").title, "学生证补办");
   assert.equal(getGuideItem("missing-id"), null);
 });
+
+test("内嵌浏览器校园邮箱与统一认证兼容配置不回退", () => {
+  const javaSrc = readFileSync(
+    new URL("../android/src/main/java/life/nuistcampus/app/MainActivity.java", import.meta.url),
+    "utf8",
+  );
+  assert.ok(javaSrc.includes("AUTH_PAGE_FIX_JS"), "缺少统一认证页首屏适配脚本");
+  assert.ok(javaSrc.includes('baseUa.replace("Version/4.0 ","")'), "内嵌浏览器 UA 未去除老旧浏览器标识");
+  assert.ok(javaSrc.includes("MIXED_CONTENT_ALWAYS_ALLOW"), "内嵌浏览器未允许兼容邮箱 HTTP 回跳所需混合内容");
+  assert.ok(javaSrc.includes("ws.setSupportMultipleWindows(false)"), "内嵌浏览器应保持单窗口接管新窗口");
+});

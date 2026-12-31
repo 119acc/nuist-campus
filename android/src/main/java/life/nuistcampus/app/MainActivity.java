@@ -339,6 +339,15 @@ public class MainActivity extends Activity {
             if(web!=null)web.evaluateJavascript("window.__onEduError&&window.__onEduError("+JSONObject.quote(m)+")",null);
         }
     }
+    private static final String AUTH_PAGE_FIX_JS =
+        "(()=>{"
+        + "if(document.getElementById('nuist-auth-fix'))return;"
+        + "var st=document.createElement('style');st.id='nuist-auth-fix';"
+        + "st.textContent='html,body{height:auto!important;min-height:100%!important;position:static!important;overflow-y:auto!important;background-image:none!important;background-color:#ffffff!important;}.index_login2{height:auto!important;overflow:visible!important;width:calc(100% - 36px)!important;max-width:420px;margin:0 auto!important;}.header.school-logo{height:auto!important;min-height:0!important;margin:2px 0 6px!important;padding:2px 0!important;display:block!important;}.school-logo img{max-width:210px!important;width:auto!important;height:auto!important;max-height:54px!important;border-radius:0!important;display:block!important;margin:0 auto!important;}.school-logo img:not([src]){display:none!important;height:0!important;}.language-div{margin:2px 4px!important;position:relative!important;z-index:2!important;}.form .input_box input,.form .input_add input{margin-top:8px!important;height:32px!important;padding:5px 0!important;font-size:15px!important;}.form .input_add img{margin-top:6px!important;height:34px!important;}.remember-me{margin-top:8px!important;font-size:12px!important;}.main .btns{margin-top:10px!important;}.main .btn_login{height:40px!important;line-height:40px!important;font-size:15px!important;}.btns_d{margin-top:10px!important;}.btns_d .forget_pwd{margin-top:8px!important;}.ge-wrapper-footer{margin-top:10px!important;}';"
+        + "(document.head||document.documentElement).appendChild(st);"
+        + "if(!window.__nuistAuthEnter){window.__nuistAuthEnter=true;document.addEventListener('keydown',function(e){if(e.key==='Enter'||e.keyCode===13||e.keyCode===66){var b=document.querySelector('#pwdLoginDiv #login_submit');if(b){e.preventDefault();b.click();}}},true);}"
+        + "})();";
+
     // 校园官网覆盖窗口：内嵌原生浏览器（进度条、网页内后退、刷新、重试、系统浏览器与文件选择）。
     private android.widget.FrameLayout siteRoot;
     private WebView siteWeb;
@@ -457,10 +466,13 @@ public class MainActivity extends Activity {
         WebSettings ws=w.getSettings();
         ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
+        String baseUa=WebSettings.getDefaultUserAgent(this);
+        ws.setUserAgentString(baseUa.replace("Version/4.0 ",""));
         ws.setJavaScriptCanOpenWindowsAutomatically(true);ws.setLoadsImagesAutomatically(true);
+        ws.setSupportMultipleWindows(false);
         ws.setUseWideViewPort(true);ws.setLoadWithOverviewMode(true);
         ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w,true);
         w.setWebViewClient(new WebViewClient(){
@@ -483,6 +495,10 @@ public class MainActivity extends Activity {
                 if(siteWeb!=v)return;
                 siteCurrentUrl=url;
                 if(siteProgress!=null)siteProgress.setVisibility(View.GONE);
+                if(url!=null&&url.contains("authserver.nuist.edu.cn/authserver/")){
+                    v.evaluateJavascript(AUTH_PAGE_FIX_JS,null);
+                    v.postDelayed(()->{if(siteWeb!=null)siteWeb.evaluateJavascript(AUTH_PAGE_FIX_JS,null);},700);
+                }
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
                 if(req.isForMainFrame()&&siteWeb==v){
@@ -523,7 +539,9 @@ public class MainActivity extends Activity {
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         container.bringChildToFront(siteRoot);
         siteRoot.setAlpha(0f);siteRoot.animate().alpha(1f).setDuration(140).start();
-        w.loadUrl(rawUrl);
+        java.util.Map<String,String> hdrs=new java.util.HashMap<>();
+        hdrs.put("Accept-Language","zh-CN,zh;q=0.9");
+        w.loadUrl(rawUrl,hdrs);
     }
     private void handleSpecialScheme(Uri x){
         if(x==null)return;
