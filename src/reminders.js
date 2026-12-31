@@ -15,9 +15,21 @@ export function reminders(data, all) {
       : []),
   ].sort((a, b) => a.at - b.at);
 }
-export function syncNative(list) {
-  let upcoming = list.filter((t) => t.at > Date.now()).slice(0, 48);
-  window.Connect?.schedule(JSON.stringify(upcoming));
+const CLASS_HORIZON = 35 * 86400000;
+const MAX_ALARMS = 160;
+
+/** 原生闹钟排程：自定义/取件提醒全部保留；上课提醒滚动排未来 35 天。 */
+export function alarmWindow(list, now = Date.now()) {
+  const horizon = now + CLASS_HORIZON;
+  const fixed = list.filter((t) => t.at > now && t.label !== "上课提醒");
+  const classes = list.filter(
+    (t) => t.at > now && t.label === "上课提醒" && t.at <= horizon,
+  );
+  return [...fixed, ...classes].sort((a, b) => a.at - b.at).slice(0, MAX_ALARMS);
+}
+
+export function syncNative(list, now = Date.now()) {
+  window.Connect?.schedule(JSON.stringify(alarmWindow(list, now)));
 }
 export async function permission() {
   if (window.Connect) {

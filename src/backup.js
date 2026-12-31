@@ -1,0 +1,158 @@
+// 本地备份与课表导出：生成/校验 JSON 备份，导出标准 ICS 日历。
+import { schedule, uniqueCourseCount } from "./campus.js";
+import { APP_VERSION } from "./version.js";
+
+export const BACKUP_APP = "nuist-campus";
+export const BACKUP_FORMAT = 1;
+
+function dateStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return (
+    d.getFullYear() +
+    p(d.getMonth() + 1) +
+    p(d.getDate()) +
+    "-" +
+    p(d.getHours()) +
+    p(d.getMinutes())
+  );
+}
+
+/** 导出用快照：只保留用户数据与偏好，不含通知缓存和临时状态。 */
+export function makeBackup(data, now = new Date()) {
+  return {
+    app: BACKUP_APP,
+    format: BACKUP_FORMAT,
+    version: APP_VERSION,
+    exportedAt: now.toISOString(),
+    data: {
+      courses: data.courses || [],
+      parcels: data.parcels || [],
+      tasks: data.tasks || [],
+      history: data.history || [],
+      uses: data.uses || {},
+      theme: data.theme || "auto",
+      lead: Number(data.lead) || 0,
+      term: data.term || "",
+      calendar: data.calendar || null,
+    },
+  };
+}
+
+/** 校验并归一化备份文件；格式不对直接抛错，不污染当前数据。 */
+export function parseBackup(text) {
+  let obj;
+  try {
+    obj = JSON.parse(String(text || ""));
+  } catch {
+    throw Error("备份文件不是有效的 JSON");
+  }
+  if (!obj || typeof obj !== "object") throw Error("备份文件内容为空");
+  if (obj.app !== BACKUP_APP || obj.format !== BACKUP_FORMAT)
+    throw Error("这不是信大校园的备份文件");
+  const src = obj.data;
+  if (!src || typeof src !== "object" || !Array.isArray(src.courses))
+    throw Error("备份文件缺少课表数据");
+  if (src.courses.length > 3000) throw Error("备份中的课程数量异常");
+  const courses = src.courses.filter(
+    (c) => c && typeof c === "object" && typeof c.name === "string" && c.name.trim(),
+  );
+  const parcels = Array.isArray(src.parcels)
+    ? src.parcels.filter((p) => p && typeof p === "object").slice(0, 1000)
+    : [];
+  const tasks = Array.isArray(src.tasks)
+    ? src.tasks.filter((t) => t && typeof t === "object").slice(0, 500)
+    : [];
+  const theme = ["auto", "light", "dark"].includes(src.theme)
+    ? src.theme
+    : "auto";
+  const lead = [0, 5, 10, 15, 30].includes(Number(src.lead))
+    ? Number(src.lead)
+    : 0;
+  const restored = {
+    courses,
+    parcels,
+    tasks,
+    history: Array.isArray(src.history) ? src.history.slice(0, 80) : [],
+    uses: src.uses && typeof src.uses === "object" ? src.uses : {},
+    theme,
+    lead,
+    term: typeof src.term === "string" ? src.term : "",
+    noticeCache: {},
+  };
+  if (src.calendar && typeof src.calendar === "object")
+    restored.calendar = src.calendar;
+  return restored;
+}
+
+export function backupSummary(restored) {
+  return {
+    courses: uniqueCourseCount(restored.courses || []),
+    records: (restored.courses || []).length,
+    parcels: (restored.parcels || []).length,
+    tasks: (restored.tasks || []).length,
+  };
+}
+
+function icsEscape(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function icsTime(date, time) {
+  return date.replace(/-/g, "") + "T" + String(time || "00:00").replace(":", "") + "00";
+}
+
+/** 把当前所有课次导出为 ICS（本地时间，无时区偏移；每节课一个 VEVENT）。 */
+export function buildIcs(courses, now = new Date()) {
+  const events = schedule(courses || []);
+  if (!events.length) throw Error("当前没有可导出的课程");
+  if (events.length > 2000) throw Error("课次过多，无法一次性导出日历");
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//NUIST Campus//Timetable//ZH",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsEscape("信大校园课表"),
+  ];
+  for (const c of events) {
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:" + icsEscape(String(c.id || "course") + "-" + c.on) + "@nuistcampus",
+      "DTSTAMP:" + stamp,
+      "DTSTART:" + icsTime(c.on, c.start),
+      "DTEND:" + icsTime(c.on, c.end),
+      "SUMMARY:" + icsEscape(c.name),
+    );
+    if (c.room) lines.push("LOCATION:" + icsEscape(c.room));
+    if (c.teacher) lines.push("DESCRIPTION:" + icsEscape("教师：" + c.teacher));
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
+export function saveTextFile(name, mime, content) {
+  if (typeof window !== "undefined" && window.Connect?.saveTextFile) {
+    window.Connect.saveTextFile(name, mime, content);
+    return "native";
+  }
+  const blob = new Blob([content], { type: mime + ";charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return "browser";
+}
+
+export function backupFileName(kind, ext, now = new Date()) {
+  return (kind === "ics" ? "信大校园课表-" : "信大校园备份-") + dateStamp(now) + "." + ext;
+}

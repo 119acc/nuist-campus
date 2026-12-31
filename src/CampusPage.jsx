@@ -49,7 +49,15 @@ export default function Campus({ ctx }) {
     setQ("");
     const saved = ctx.data.noticeCache?.[category];
     if (!saved || Date.now() - saved.at > STALE) load();
-  }, [category]);
+    const timer = setInterval(
+      () => {
+        const latest = ctx.data.noticeCache?.[category];
+        if (!latest || Date.now() - latest.at > STALE) load();
+      },
+      5 * 60 * 1000,
+    );
+    return () => clearInterval(timer);
+  }, [category, ctx.data.noticeCache]);
 
   const shown = useMemo(() => {
     const text = q.trim().toLowerCase();

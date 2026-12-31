@@ -60,7 +60,8 @@ public class MainActivity extends Activity {
         }catch(Exception e){return "";}
     }
     ValueCallback<Uri[]> upload;
-    static final int PICK=9, SAVE=10;
+    static final int PICK=9, SAVE=10, SAVE_TEXT=11;
+    private String pendingSaveText, pendingSaveMime;
     final List<String> apps=Arrays.asList("com.cainiao.wireless","com.tencent.mm","com.chaoxing.mobile","com.klcxkj.zqxy","com.qiekj.user");
     private static boolean nuistHost(String host){
         if(host==null)return false;
@@ -504,18 +505,33 @@ public class MainActivity extends Activity {
             String out=eduPending;eduPending="";return out;
         }
         @JavascriptInterface public void schedule(String raw){
-            try{
-                JSONArray list=new JSONArray(raw);
-                AlarmManager am=getSystemService(AlarmManager.class);
-                for(int i=0;i<48;i++){
-                    Intent intent=new Intent(MainActivity.this,Reminder.class).putExtra("index",i);
-                    JSONObject t=list.optJSONObject(i);
-                    if(t!=null)intent.putExtra("title",t.optString("label","校园提醒"));
-                    PendingIntent op=PendingIntent.getBroadcast(MainActivity.this,i,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                    if(t==null)am.cancel(op);
-                    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,t.getLong("at"),op);
-                }
-            }catch(Exception e){android.util.Log.e("Connect","Reminder unavailable",e);}
+            ReminderScheduler.apply(MainActivity.this,raw);
+        }
+        /** 清空本地数据时同时退出教务 WebView 登录态、清掉通知监听缓存和系统闹钟。 */
+        @JavascriptInterface public void clearWebData(){
+            try{CookieManager cm=CookieManager.getInstance();cm.removeAllCookies(null);cm.flush();}catch(Exception ignored){}
+            try{WebStorage.getInstance().deleteAllData();}catch(Exception ignored){}
+            try{ParcelListener.reset(MainActivity.this);}catch(Exception ignored){}
+            try{ReminderScheduler.clear(MainActivity.this);}catch(Exception ignored){}
+            runOnUiThread(()->{
+                try{if(web!=null){web.clearCache(true);web.clearHistory();}}catch(Exception ignored){}
+            });
+        }
+        /** 通过系统文件选择器保存文本（备份 JSON / 课表 ICS）。 */
+        @JavascriptInterface public void saveTextFile(final String name,final String mime,final String content){
+            if(content==null||content.length()>3000000){
+                runOnUiThread(()->Toast.makeText(MainActivity.this,"导出内容过大",0).show());
+                return;
+            }
+            final String safe=(name==null||name.trim().isEmpty())?"信大校园-导出.txt":name.replaceAll("[\\\\/:*?\"<>|]","_");
+            final String safeMime=(mime==null||mime.trim().isEmpty())?"text/plain":mime;
+            runOnUiThread(()->{
+                pendingSaveText=content;pendingSaveMime=safeMime;
+                Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(safeMime).putExtra(Intent.EXTRA_TITLE,safe);
+                try{startActivityForResult(save,SAVE_TEXT);}
+                catch(Exception e){pendingSaveText=null;Toast.makeText(MainActivity.this,"无法打开保存位置",0).show();}
+            });
         }
     }
     // 与 glass-timetable JiaowuImportScreen 的 NativeBridge 同签名；只挂载在教务覆盖窗口上。
@@ -652,6 +668,16 @@ public class MainActivity extends Activity {
                 android.widget.Toast.makeText(this,"模板已保存",0).show();
             }catch(Exception ex){android.widget.Toast.makeText(this,"保存失败",0).show();}
         }
+        if(code==SAVE_TEXT){
+            String text=pendingSaveText;
+            pendingSaveText=null;pendingSaveMime=null;
+            if(uri!=null&&text!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri)){
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                    android.widget.Toast.makeText(this,"已保存",0).show();
+                }catch(Exception ex){android.widget.Toast.makeText(this,"保存失败",0).show();}
+            }
+        }
     }
     private final java.util.concurrent.atomic.AtomicBoolean openParcels=new java.util.concurrent.atomic.AtomicBoolean();
     @Override protected void onNewIntent(Intent intent){
@@ -661,7 +687,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         openParcels.set("life.nuistcampus.app.PARCELS".equals(getIntent().getAction()));
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("campus","校园提醒",NotificationManager.IMPORTANCE_DEFAULT));
+        ReminderScheduler.ensureChannel(this);
         try{web=new WebView(this);}
         catch(RuntimeException unavailable){startupProblem("SYSTEM");return;}
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

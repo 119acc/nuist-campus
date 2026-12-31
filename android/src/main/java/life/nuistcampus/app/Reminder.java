@@ -3,6 +3,7 @@ import android.app.*;
 import android.content.*;
 public class Reminder extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i){
+        ReminderScheduler.ensureChannel(c);
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         if(!nm.areNotificationsEnabled())return;
         PendingIntent click=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);

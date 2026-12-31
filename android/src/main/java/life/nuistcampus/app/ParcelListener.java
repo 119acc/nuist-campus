@@ -67,6 +67,16 @@ public final class ParcelListener extends NotificationListenerService {
         System.arraycopy(body,0,bytes,iv.length,body.length);
         prefs(c).edit().putString("queue",Base64.encodeToString(bytes,Base64.NO_WRAP)).commit();
     }
+    static synchronized void reset(Context c){
+        try{
+            recent.clear();
+            prefs(c).edit().clear().commit();
+            c.getSystemService(NotificationManager.class).cancel(NOTICE);
+            KeyStore store=KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            if(store.containsAlias(ALIAS))store.deleteEntry(ALIAS);
+        }catch(Exception ignored){}
+    }
     static synchronized String pending(Context c,String acknowledged){
         try{
             if(!prefs(c).getBoolean("enabled",false)||!access(c))return "[]";

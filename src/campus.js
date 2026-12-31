@@ -91,8 +91,35 @@ export function adjust(list, c, to) {
       teacher: c.teacher,
       start: to.start,
       end: to.end,
+      term: c.term,
+      color: c.color,
     });
   return reduced;
+}
+export const courseNameKey = (c) => String(c?.name || "").trim();
+export const courseGroupKey = (c) =>
+  String(c?.term || "") + "|" + courseNameKey(c);
+export function groupCourses(courses) {
+  const map = new Map();
+  for (const c of courses || []) {
+    const key = courseGroupKey(c);
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        name: courseNameKey(c) || "未命名课程",
+        term: String(c.term || ""),
+        color: Number.isInteger(c.color) ? c.color : undefined,
+        records: [],
+      });
+    }
+    const g = map.get(key);
+    g.records.push(c);
+    if (g.color === undefined && Number.isInteger(c.color)) g.color = c.color;
+  }
+  return [...map.values()];
+}
+export function uniqueCourseCount(courses) {
+  return new Set((courses || []).map(courseGroupKey)).size;
 }
 export function mergeCourses(old, incoming) {
   let keys = new Set(schedule(old).map(key)),

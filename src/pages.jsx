@@ -36,8 +36,21 @@ import {
   BookOpenText,
   Info,
   GraduationCap,
+  Save,
 } from "lucide-react";
-import { campus, md, wd, add, day, monday, week, until, dateKey } from "./campus";
+import {
+  campus,
+  md,
+  wd,
+  add,
+  day,
+  monday,
+  week,
+  until,
+  dateKey,
+  uniqueCourseCount,
+} from "./campus";
+import { APP_VERSION } from "./version";
 import { NoticeEntry } from "./ParcelTools.jsx";
 import { activeTerm } from "./api-model";
 import { lifeApps, statuses } from "./adapters";
@@ -170,29 +183,43 @@ export function Recent({ ctx, expanded = false }) {
   );
 }
 
-function QuickActions({ ctx }) {
+function ToolGrid({ ctx }) {
+  const pending = ctx.data.parcels.filter((p) => p.status === "待取件").length;
+  const taskCount = ctx.data.tasks.filter((t) => !t.done).length;
+  const mapLink = CAMPUS_LINKS.find((x) => x.id === "map");
+  const tools = [
+    { key: "import", label: "导入课表", Icon: FileUp, onClick: () => ctx.open("import") },
+    { key: "add", label: "手动加课", Icon: Plus, onClick: () => ctx.open("course") },
+    { key: "map", label: "校园地图", Icon: Map, onClick: () => ctx.openCampus(mapLink) },
+    { key: "notice", label: "校园通知", Icon: Megaphone, onClick: () => ctx.go(2) },
+    { key: "term", label: "校历周次", Icon: CalendarRange, onClick: () => ctx.open("term") },
+    {
+      key: "parcels",
+      label: "快递取件",
+      Icon: Package,
+      badge: pending ? pending : "",
+      onClick: () => ctx.open("parcels"),
+    },
+    {
+      key: "alerts",
+      label: "提醒中心",
+      Icon: Bell,
+      badge: ctx.due ? "!" : taskCount ? taskCount : "",
+      onClick: () => ctx.open("alerts"),
+    },
+    { key: "backup", label: "备份导出", Icon: Save, onClick: () => ctx.open("backup") },
+  ];
   return (
-    <div className="quickGrid">
-      {["map", "bulletin", "school", "calendar"].map((id) => {
-        const item = CAMPUS_LINKS.find((x) => x.id === id);
-        if (!item) return null;
-        return (
-          <button
-            key={id}
-            className={"quickTile tone-" + id}
-            onClick={() =>
-              id === "bulletin" ? ctx.go(2) : ctx.openCampus(item)
-            }
-          >
-            <LinkIcon kind={item.icon} tone={item.tone} size={20} />
-            <span className="grow">
-              <b>{item.label}</b>
-              <small>{item.sub}</small>
-            </span>
-            <ArrowUpRight size={14} />
-          </button>
-        );
-      })}
+    <div className="toolGrid">
+      {tools.map(({ key, label, Icon, badge, onClick }) => (
+        <button key={key} className={"toolTile tone-" + key} onClick={onClick}>
+          <span className="toolIcon">
+            <Icon size={19} strokeWidth={2.1} />
+            {badge ? <em className="toolBadge">{badge}</em> : null}
+          </span>
+          <b>{label}</b>
+        </button>
+      ))}
     </div>
   );
 }
@@ -347,6 +374,9 @@ export function Home({ ctx }) {
         </>
       )}
 
+      <Head>常用工具</Head>
+      <ToolGrid ctx={ctx} />
+
       <Head action="全部通知" onClick={() => go(2)}>
         校园快讯
       </Head>
@@ -390,38 +420,6 @@ export function Home({ ctx }) {
           </button>
         )}
       </div>
-
-      <Head>常用入口</Head>
-      <QuickActions ctx={ctx} />
-
-      <button className="parcelStrip card" onClick={() => open("parcels")}>
-        <span className="parcelGlyph">
-          <Package size={21} />
-        </span>
-        <span className="grow">
-          <small>快递</small>
-          <b>
-            {pending.length
-              ? "待取 " + pending.length + " 件"
-              : data.parcels.some((p) => p.status === "运输中")
-                ? "有包裹正在运输中"
-                : "暂无待取包裹"}
-          </b>
-        </span>
-        {pending[0]?.code && <em className="codePill">{pending[0].code}</em>}
-        <ChevronRight size={17} />
-      </button>
-
-      {data.history.length > 0 && (
-        <>
-          <Head action="更多" onClick={() => open("recent")}>
-            最近访问
-          </Head>
-          <div className="card">
-            <Recent ctx={ctx} />
-          </div>
-        </>
-      )}
     </>
   );
 }
@@ -772,15 +770,21 @@ export function Profile({ ctx }) {
         <img src="/icon192.png" alt="" />
         <div className="grow">
           <h2>信大校园</h2>
-          <small>NUIST Campus · v1.0.0</small>
+          <small>NUIST Campus · v{APP_VERSION}</small>
           <span className="pill">非官方 · 本地优先</span>
         </div>
       </div>
 
       <div className="statRow">
         <button className="statCard" onClick={() => open("manage")}>
-          <b>{data.courses.length}</b>
-          <small>课程</small>
+          <b>
+            {uniqueCourseCount(
+              data.courses.filter(
+                (c) => !c.term || String(c.term) === String(ctx.term || ""),
+              ),
+            )}
+          </b>
+          <small>本学期课程</small>
         </button>
         <button className="statCard" onClick={() => open("parcels")}>
           <b>{pending}</b>
@@ -833,12 +837,24 @@ export function Profile({ ctx }) {
         </label>
       </div>
 
-      <Head>功能与数据</Head>
+      <Head>学习与工具</Head>
       <div className="card">
         {[
           ["alerts", "提醒中心", Bell],
           ["term", "校历与教学周", CalendarDays],
+          ["backup", "备份与导出", Save],
           ["binding", "取件通知与查物流", Package],
+        ].map(([k, s, Icon]) => (
+          <button key={k} className="line" onClick={() => open(k)}>
+            <Icon />
+            <span className="grow">{s}</span>
+            <ChevronRight />
+          </button>
+        ))}
+      </div>
+      <Head>记录与数据</Head>
+      <div className="card">
+        {[
           ["history", "最近访问", History],
           ["privacy", "本地数据与隐私", ShieldCheck],
           ["about", "数据来源与关于", Info],

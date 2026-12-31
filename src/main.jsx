@@ -24,11 +24,33 @@ import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
 import { mergeParcels } from "./free";
 import { activeTerm } from "./api-model";
 import { load, save, erase } from "./store";
-import { id, schedule, termFor, dateKey, md, wd, time, adjust } from "./campus";
+import {
+  id,
+  schedule,
+  termFor,
+  dateKey,
+  md,
+  wd,
+  time,
+  adjust,
+  courseNameKey,
+  groupCourses,
+  uniqueCourseCount,
+} from "./campus";
 import { reminders, permission, syncNative, alertNow } from "./reminders";
 import { lifeApps, launch } from "./adapters";
 import { CAMPUS_LINKS, fetchNotices } from "./official";
-import { CourseForm, Importer, Term, ParcelForm, TaskForm } from "./forms";
+import {
+  CourseForm,
+  GroupForm,
+  Importer,
+  Term,
+  ParcelForm,
+  TaskForm,
+  BackupPanel,
+} from "./forms";
+import { APP_VERSION } from "./version";
+import { shortRoom } from "./timetable";
 import { courseColorIndex } from "./colors";
 import { Home, Schedule, Profile, Recent, Head, ParcelsPanel } from "./pages";
 import Campus from "./CampusPage.jsx";
@@ -40,7 +62,10 @@ const titles = {
   course: "添加课程",
   event: "课程详情",
   move: "单次调课",
-  manage: "管理课程",
+  manage: "课程管理",
+  courseGroup: "整门课管理",
+  groupEdit: "整门课设置",
+  backup: "备份与导出",
   parcel: "添加快递",
   parcels: "快递",
   package: "包裹详情",
@@ -55,6 +80,149 @@ const titles = {
   confirm: "确认操作",
 };
 
+function ManagePanel({ ctx }) {
+  const { data, term, open } = ctx;
+  const [scope, setScope] = useState("current");
+  const currentTerm = String(term || "");
+  const inCurrent = (c) => !c.term || String(c.term) === currentTerm;
+  const scoped =
+    scope === "current" ? data.courses.filter(inCurrent) : data.courses;
+  const groups = groupCourses(scoped);
+  const archived = uniqueCourseCount(data.courses.filter((c) => !inCurrent(c)));
+  const pendingParcels = data.parcels.filter((p) => p.status === "待取件").length;
+  return (
+    <>
+      <div className="scopeTabs" role="tablist" aria-label="学期范围">
+        <button
+          role="tab"
+          aria-selected={scope === "current"}
+          className={scope === "current" ? "active" : ""}
+          onClick={() => setScope("current")}
+        >
+          当前学期
+        </button>
+        <button
+          role="tab"
+          aria-selected={scope === "all"}
+          className={scope === "all" ? "active" : ""}
+          onClick={() => setScope("all")}
+        >
+          全部学期
+        </button>
+      </div>
+      <p className="manageHint">
+        {scope === "current"
+          ? `当前学期共 ${groups.length} 门课` +
+            (archived ? `，另有 ${archived} 门旧学期课程已归档` : "")
+          : `共 ${groups.length} 门课（含旧学期归档）`}
+      </p>
+      {!groups.length && <p>尚未添加课程</p>}
+      <div className="groupList">
+        {groups.map((g) => (
+          <button
+            key={g.key}
+            className="line manageCourseRow"
+            onClick={() =>
+              open("courseGroup", { name: g.name, term: g.term })
+            }
+          >
+            <i
+              className={
+                "courseDot c" +
+                courseColorIndex({ color: g.color, name: g.name })
+              }
+            />
+            <span className="grow">
+              {g.name}
+              <small>
+                {g.records.length} 段安排
+                {g.term ? ` · ${g.term}` : " · 未设学期"}
+                {g.records.some((c) => c.skip?.length)
+                  ? ` · 停课 ${g.records.reduce((n, c) => n + (c.skip?.length || 0), 0)} 次`
+                  : ""}
+              </small>
+            </span>
+            <ChevronRight />
+          </button>
+        ))}
+      </div>
+      <button className="soft" onClick={() => open("course")}>
+        手动添加课程
+      </button>
+      <button className="linkBtn" onClick={() => open("import")}>
+        从教务或文件导入
+      </button>
+    </>
+  );
+}
+
+function CourseGroupPanel({ ctx, x }) {
+  const { data, open, finish } = ctx;
+  const name = courseNameKey(x);
+  const term = String(x.term || "");
+  const records = data.courses.filter(
+    (c) => courseNameKey(c) === name && String(c.term || "") === term,
+  );
+  if (!records.length) return <p>这门课已不存在</p>;
+  const ids = records.map((r) => r.id);
+  return (
+    <>
+      <h2 className="eventTitle">
+        <i className={"courseDot c" + courseColorIndex(records[0])} />
+        {name}
+      </h2>
+      <p>
+        {records.length} 段安排 · {term ? "学期从 " + term + " 开始" : "未设置学期"}
+      </p>
+      <div className="groupRecords">
+        {records.map((c) => (
+          <button
+            key={c.id}
+            className="line"
+            onClick={() => open("event", c)}
+          >
+            <span className="grow">
+              {c.date
+                ? md(c.date)
+                : "周" + " 一二三四五六日"[c.day] + " · " + c.weeks + " 周"}
+              <small>
+                {c.start}–{c.end} · {shortRoom(c.room) || "地点待定"}
+                {c.skip?.length ? " · 停课 " + c.skip.length + " 次" : ""}
+              </small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <button
+          className="soft grow"
+          onClick={() => open("groupEdit", { name, term })}
+        >
+          改名 / 调色
+        </button>
+        <button
+          className="primary grow"
+          onClick={() =>
+            ctx.confirm(
+              `删除「${name}」整门课共 ${records.length} 段安排？单独的补课安排将保留。`,
+              () =>
+                finish(
+                  {
+                    courses: data.courses.filter((c) => !ids.includes(c.id)),
+                  },
+                  "整门课已删除",
+                ),
+            )
+          }
+        >
+          删除整门课
+        </button>
+      </div>
+    </>
+  );
+}
+
 function Panel({ ctx, kind, x }) {
   let { data, now, all, open, finish, update, tip, confirm } = ctx;
   switch (kind) {
@@ -65,35 +233,21 @@ function Panel({ ctx, kind, x }) {
       return <CourseForm ctx={ctx} c={x} move={kind === "move"} />;
     case "import":
       return <Importer ctx={ctx} />;
+    case "backup":
+      return <BackupPanel ctx={ctx} />;
     case "manage":
-      return (
-        <>
-          {!data.courses.length && <p>尚未添加课程</p>}
-          {data.courses.map((c) => (
-            <button
-              key={c.id}
-              className="line manageCourseRow"
-              onClick={() => open("event", c)}
-            >
-              <i className={"courseDot c" + courseColorIndex(c)} />
-              <span className="grow">
-                {c.name}
-                <small>
-                  {c.date ||
-                    "周" + " 一二三四五六日"[c.day] + " · " + c.weeks + " 周"}
-                  　{c.start}{" "}
-                  {c.skip?.length ? " · 停课 " + c.skip.length + " 次" : ""}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
-          <button className="soft" onClick={() => open("course")}>
-            添加课程
-          </button>
-        </>
+      return <ManagePanel ctx={ctx} />;
+    case "courseGroup":
+      return <CourseGroupPanel ctx={ctx} x={x} />;
+    case "groupEdit":
+      return <GroupForm ctx={ctx} x={x} />;
+    case "event": {
+      const nameKey = courseNameKey(x);
+      const xTerm = String(x.term || "");
+      const groupRecords = data.courses.filter(
+        (c) => courseNameKey(c) === nameKey && String(c.term || "") === xTerm,
       );
-    case "event":
+      const groupIds = groupRecords.map((r) => r.id);
       return (
         <>
           <h2 className="eventTitle">
@@ -109,7 +263,7 @@ function Panel({ ctx, kind, x }) {
             {x.weeks ? " · " + x.weeks + "周" : ""}
           </p>
           <button className="primary" onClick={() => open("course", x)}>
-            编辑{x.date ? "课程" : "整门课"}
+            编辑这段安排
           </button>
           {x.on && (
             <div className="row">
@@ -127,6 +281,16 @@ function Panel({ ctx, kind, x }) {
                 本次停课
               </button>
             </div>
+          )}
+          {groupRecords.length > 1 && (
+            <button
+              className="soft"
+              onClick={() =>
+                open("courseGroup", { name: x.name, term: x.term })
+              }
+            >
+              整门课管理（共 {groupRecords.length} 段）
+            </button>
           )}
           {x.skip?.map((d) => (
             <button
@@ -148,23 +312,60 @@ function Panel({ ctx, kind, x }) {
               {d} 已停课　恢复原课次
             </button>
           ))}
-          <button
-            className="danger"
-            onClick={() =>
-              confirm(
-                "确定删除这门课程及其所有课次？单独的补课安排将保留。",
-                () =>
+          {groupRecords.length > 1 && (
+            <button
+              className="danger"
+              onClick={() =>
+                confirm(
+                  `删除「${x.name}」整门课（共 ${groupRecords.length} 段安排）？单独的补课安排将保留。`,
+                  () =>
+                    finish(
+                      {
+                        courses: data.courses.filter(
+                          (c) => !groupIds.includes(c.id),
+                        ),
+                      },
+                      "整门课已删除",
+                    ),
+                )
+              }
+            >
+              删除整门课（{groupRecords.length} 段）
+            </button>
+          )}
+          {groupRecords.length === 1 && (
+            <button
+              className="danger"
+              onClick={() =>
+                confirm("确定删除这门课程？", () =>
                   finish(
                     { courses: data.courses.filter((c) => c.id !== x.id) },
                     "课程已删除",
                   ),
-              )
-            }
-          >
-            删除{x.date ? "课程" : "整门课"}
-          </button>
+                )
+              }
+            >
+              删除课程
+            </button>
+          )}
+          {x.date && groupRecords.length > 1 && (
+            <button
+              className="linkBtn dangerLink"
+              onClick={() =>
+                confirm("仅删除这次单次调课安排？", () =>
+                  finish(
+                    { courses: data.courses.filter((c) => c.id !== x.id) },
+                    "已删除这次单次安排",
+                  ),
+                )
+              }
+            >
+              仅删除这次单次安排
+            </button>
+          )}
         </>
       );
+    }
     case "parcels":
       return <ParcelsPanel ctx={ctx} />;
     case "parcel":
@@ -346,11 +547,14 @@ function Panel({ ctx, kind, x }) {
           <p>
             校园地图与通知公告直接读取学校官网公开页面，通知内容以官网原文为准；打开外部链接后适用对应网站的隐私政策。取件通知仅在授权后于手机本地识别，不会上传取件码或运单号。应用不读取、不保存统一身份认证账号密码。
           </p>
+          <p>
+            Android 版「清除全部本地数据」还会一并清除教务窗口登录 Cookie、取件通知监听缓存和已排好的系统提醒。
+          </p>
           <button
             className="danger"
             onClick={() =>
               confirm(
-                "永久删除本机课表、包裹、记录、提醒与偏好？此操作无法撤销。",
+                "永久删除本机课表、包裹、记录、提醒、偏好及教务登录态？此操作无法撤销。",
                 () => {
                   window.Connect?.setParcelOptions?.(false, false, true);
                   erase();
@@ -369,7 +573,7 @@ function Panel({ ctx, kind, x }) {
             <img src="/icon192.png" alt="" />
             <div>
               <h2>信大校园</h2>
-              <small>NUIST Campus · v1.0.0</small>
+              <small>NUIST Campus · v{APP_VERSION}</small>
             </div>
           </div>
           <p>

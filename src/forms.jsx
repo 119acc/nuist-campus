@@ -13,6 +13,10 @@ import {
   FileSpreadsheet,
   RotateCcw,
   GraduationCap,
+  ShieldCheck,
+  Upload,
+  Save,
+  CalendarPlus,
 } from "lucide-react";
 import {
   id,
@@ -28,6 +32,7 @@ import {
   weeks,
   campus,
   adjust,
+  courseNameKey,
 } from "./campus";
 import { CalendarSync } from "./online";
 import { readCourses } from "./imports";
@@ -44,6 +49,16 @@ import {
   recolorCourse,
 } from "./colors";
 import { shortRoom } from "./timetable";
+import { conflictsWith, conflictPairs, conflictSummary } from "./conflicts";
+import {
+  makeBackup,
+  parseBackup,
+  backupSummary,
+  buildIcs,
+  saveTextFile,
+  backupFileName,
+} from "./backup";
+import { APP_VERSION } from "./version";
 function record(entries) {
   const result = Object.create(null);
   for (const [name, value] of entries) result[name] = value;
@@ -101,22 +116,87 @@ function Times({ c }) {
     </div>
   );
 }
+function ColorPicker({ color, setColor, name, hint }) {
+  const autoPreview = autoColorIndex(name || "课程");
+  return (
+    <>
+      <div className="colorHead">
+        <span>课程颜色</span>
+        <button
+          type="button"
+          className={"colorAutoBtn" + (color < 0 ? " active" : "")}
+          onClick={() => setColor(-1)}
+          aria-pressed={color < 0}
+        >
+          <Sparkles size={13} />
+          自动配色
+          {color < 0 ? <Check size={13} /> : null}
+        </button>
+      </div>
+      <div className="colorGrid" role="group" aria-label="课程颜色">
+        {Array.from({ length: COURSE_PALETTE_SIZE }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={"colorSwatch c" + i + (color === i ? " active" : "")}
+            onClick={() => setColor(i)}
+            title={COURSE_COLOR_NAMES[i]}
+            aria-label={COURSE_COLOR_NAMES[i]}
+            aria-pressed={color === i}
+          />
+        ))}
+      </div>
+      <input type="hidden" name="color" value={color} />
+      <small className="colorNote">
+        {color < 0
+          ? "同一门课共用一种颜色，改名后会重新匹配"
+          : "已选择 " + COURSE_COLOR_NAMES[color] + " · 同名课程一起生效"}
+        {color < 0 && name
+          ? "，当前使用「" + COURSE_COLOR_NAMES[autoPreview] + "」"
+          : ""}
+      </small>
+      {hint ? <small className="colorNote">{hint}</small> : null}
+    </>
+  );
+}
+
 export function CourseForm({ ctx, c = {}, move = false }) {
   let { data, finish, term, selected } = ctx;
   let [color, setColor] = useState(isValidColor(c.color) ? c.color : -1);
+  let [pendingConflict, setPendingConflict] = useState(null);
+  const conflictRef = useRef(null);
   let single = move || !!c.date;
   let current = week(selected, term);
-  const autoPreview = autoColorIndex(c.name || "课程");
+  useEffect(() => {
+    if (pendingConflict)
+      conflictRef.current?.scrollIntoView({ block: "nearest" });
+  }, [pendingConflict]);
   return (
     <Form
       label={move ? "确认调课" : "保存课程"}
       onSave={(v) => {
         if (v.start >= v.end) throw Error("结束时间须晚于开始时间");
-        if (move)
-          return finish(
-            { courses: adjust(data.courses, c, v) },
-            "已调整本次课程",
-          );
+        if (move) {
+          const next = adjust(data.courses, c, v);
+          const moved =
+            next.length > data.courses.length ? next[next.length - 1] : null;
+          const conflicts = moved ? conflictsWith(next, moved) : [];
+          const commit = () =>
+            finish(
+              { courses: next },
+              conflicts.length ? "已调课，冲突课程已分栏显示" : "已调整本次课程",
+            );
+          if (conflicts.length) {
+            setPendingConflict({
+              message:
+                conflictSummary(conflicts) +
+                " 时间重叠。保存后会并排分栏显示。",
+              commit,
+            });
+            return;
+          }
+          return commit();
+        }
         if (!v.name) throw Error("请填写课程名称");
         if (!single) weeks(v.weeks);
         let item = {
@@ -133,7 +213,23 @@ export function CourseForm({ ctx, c = {}, move = false }) {
         if (isValidColor(item.color))
           courses = recolorCourse(courses, item.name, item.color);
         else courses = assignCourseColors(courses);
-        finish({ courses }, "课程已保存");
+        const conflicts = conflictsWith(courses, item);
+        const commit = () =>
+          finish(
+            { courses },
+            conflicts.length ? "课程已保存，冲突课程已分栏显示" : "课程已保存",
+          );
+        if (conflicts.length) {
+          setPendingConflict({
+            message:
+              conflictSummary(conflicts) +
+              " 时间重叠。保存后两门课会在课表中并排分栏显示。",
+            commit,
+          });
+          return;
+        }
+        setPendingConflict(null);
+        commit();
       }}
     >
       {move ? (
@@ -190,45 +286,99 @@ export function CourseForm({ ctx, c = {}, move = false }) {
       {!move && <Field label="教师" name="teacher" defaultValue={c.teacher} />}
       {!move && (
         <div className="field">
-          <div className="colorHead">
-            <span>课程颜色</span>
-            <button
-              type="button"
-              className={"colorAutoBtn" + (color < 0 ? " active" : "")}
-              onClick={() => setColor(-1)}
-              aria-pressed={color < 0}
-            >
-              <Sparkles size={13} />
-              自动配色
-              {color < 0 ? <Check size={13} /> : null}
-            </button>
-          </div>
-          <div className="colorGrid" role="group" aria-label="课程颜色">
-            {Array.from({ length: COURSE_PALETTE_SIZE }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                className={
-                  "colorSwatch c" + i + (color === i ? " active" : "")
-                }
-                onClick={() => setColor(i)}
-                title={COURSE_COLOR_NAMES[i]}
-                aria-label={COURSE_COLOR_NAMES[i]}
-                aria-pressed={color === i}
-              />
-            ))}
-          </div>
-          <input type="hidden" name="color" value={color} />
-          <small className="colorNote">
-            {color < 0
-              ? "同一门课共用一种颜色，改名后会重新匹配"
-              : "已选择 " + COURSE_COLOR_NAMES[color] + " · 同名课程一起生效"}
-            {color < 0 && c.name
-              ? "，当前使用「" + COURSE_COLOR_NAMES[autoPreview] + "」"
-              : ""}
-          </small>
+          <ColorPicker color={color} setColor={setColor} name={c.name} />
         </div>
       )}
+      {pendingConflict && (
+        <div
+          className="previewConflict conflictInline"
+          role="alert"
+          ref={conflictRef}
+        >
+          <b>检测到上课时间重叠</b>
+          <small>{pendingConflict.message}</small>
+          <div className="row">
+            <button
+              type="button"
+              className="soft grow"
+              onClick={() => setPendingConflict(null)}
+            >
+              返回修改
+            </button>
+            <button
+              type="button"
+              className="primary grow"
+              onClick={() => {
+                const p = pendingConflict;
+                setPendingConflict(null);
+                p.commit();
+              }}
+            >
+              仍然保存
+            </button>
+          </div>
+        </div>
+      )}
+    </Form>
+  );
+}
+
+/** 整门课共享的设置：改名与颜色同步到同名同学期的所有安排。 */
+export function GroupForm({ ctx, x }) {
+  const { data, finish } = ctx;
+  const name = courseNameKey(x);
+  const term = String(x.term || "");
+  const records = data.courses.filter(
+    (c) => courseNameKey(c) === name && String(c.term || "") === term,
+  );
+  const first = records[0] || {};
+  let [color, setColor] = useState(isValidColor(first.color) ? first.color : -1);
+  return (
+    <Form
+      label="保存整门课"
+      onSave={(v) => {
+        const nextName = String(v.name || "").trim();
+        if (!nextName) throw Error("请填写课程名称");
+        if (nextName !== name) {
+          const clash = data.courses.some(
+            (c) =>
+              courseNameKey(c) === nextName && String(c.term || "") === term,
+          );
+          if (clash) throw Error("当前学期已有同名课程，请直接编辑该课程");
+        }
+        const picked = Number(v.color);
+        let courses = data.courses.map((c) => {
+          if (courseNameKey(c) !== name || String(c.term || "") !== term)
+            return c;
+          const item = { ...c, name: nextName };
+          if (isValidColor(picked)) item.color = picked;
+          else delete item.color;
+          return item;
+        });
+        if (isValidColor(picked))
+          courses = recolorCourse(courses, nextName, picked);
+        else courses = assignCourseColors(courses);
+        finish({ courses }, "整门课已更新");
+      }}
+    >
+      <p>
+        共 {records.length} 段安排；这里只改课程名和颜色，各段的上课时间、教室、周次保持不变。
+      </p>
+      <Field
+        label="课程名称"
+        required
+        name="name"
+        defaultValue={name}
+        placeholder="如 电路原理"
+      />
+      <div className="field">
+        <ColorPicker
+          color={color}
+          setColor={setColor}
+          name={name}
+          hint="保存后，这门课的所有安排一起生效。"
+        />
+      </div>
     </Form>
   );
 }
@@ -315,6 +465,8 @@ export function Importer({ ctx }) {
       addedItems,
       merged,
       replace,
+      conflicts: conflictPairs(merged, names),
+      replaceConflicts: conflictPairs(replace),
       groups: groupPreviewCourses(previewItems),
       summary: {
         sessions: colored.length,
@@ -601,6 +753,19 @@ export function Importer({ ctx }) {
               <b>{preview.summary.courses}</b>门课程
             </span>
           </div>
+          {(() => {
+            const conflicts = preview.addedCount
+              ? preview.conflicts
+              : preview.replaceConflicts;
+            return conflicts.length ? (
+              <div className="previewConflict" role="alert">
+                <b>检测到 {conflicts.length} 处时间重叠</b>
+                <small>
+                  {conflictSummary(conflicts)}。导入后这些课会在课表中并排分栏显示。
+                </small>
+              </div>
+            ) : null;
+          })()}
 
           <div className="previewHead">
             <b>{preview.addedCount ? "将新增的课程" : "这些课程已存在"}</b>
@@ -856,5 +1021,136 @@ export function TaskForm({ ctx, kind }) {
           : "请按学习通要求亲自完成签到。"}
       </p>
     </Form>
+  );
+}
+
+export function BackupPanel({ ctx }) {
+  const { data, finish, tip } = ctx;
+  const [pending, setPending] = useState(null);
+  const [error, setError] = useState("");
+  function exportJson() {
+    try {
+      const payload = makeBackup(data);
+      const mode = saveTextFile(
+        backupFileName("backup", "json"),
+        "application/json",
+        JSON.stringify(payload, null, 2),
+      );
+      tip(mode === "native" ? "请选择保存位置" : "备份已下载");
+    } catch (e) {
+      tip("导出失败 · " + e.message);
+    }
+  }
+  function exportIcs() {
+    try {
+      const text = buildIcs(data.courses);
+      const mode = saveTextFile(
+        backupFileName("ics", "ics"),
+        "text/calendar",
+        text,
+      );
+      tip(mode === "native" ? "请选择保存位置" : "课表已导出");
+    } catch (e) {
+      tip(e.message);
+    }
+  }
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setPending(null);
+    try {
+      if (file.size > 2_000_000) throw Error("备份文件过大");
+      const restored = parseBackup(await file.text());
+      setPending(restored);
+    } catch (err) {
+      setError(err.message || "读取备份失败");
+    }
+  }
+  function restore() {
+    if (!pending) return;
+    ctx.confirm("恢复备份会覆盖当前课表、快递、提醒和偏好设置，确定继续？", () =>
+      finish(pending, "备份已恢复"),
+    );
+  }
+  const stats = pending ? backupSummary(pending) : null;
+  return (
+    <>
+      <p>
+        备份文件保存在你选择的位置，不经过网络；文件未加密，请妥善保管。
+      </p>
+      <div className="card backupCard">
+        <button className="line" onClick={exportJson}>
+          <Save size={18} />
+          <span className="grow">
+            导出 JSON 备份
+            <small>课表、快递、提醒与外观偏好</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+        <button className="line" onClick={exportIcs}>
+          <CalendarPlus size={18} />
+          <span className="grow">
+            导出课表 .ics
+            <small>导入系统日历或分享给同学</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+        <label className="line">
+          <Upload size={18} />
+          <span className="grow">
+            导入备份文件
+            <small>支持本应用导出的 JSON 备份</small>
+          </span>
+          <input
+            hidden
+            type="file"
+            accept=".json,application/json"
+            onChange={pick}
+          />
+          <ChevronRight size={16} />
+        </label>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {pending && stats && (
+        <div className="card backupPreview">
+          <div className="previewTop">
+            <span className="tile school">
+              <ShieldCheck size={20} />
+            </span>
+            <span className="grow">
+              <b>识别到备份文件</b>
+              <small>确认后会覆盖当前本地数据</small>
+            </span>
+          </div>
+          <div className="previewStats">
+            <span>
+              <b>{stats.courses}</b>门课程
+            </span>
+            <span>
+              <b>{stats.parcels}</b>条快递
+            </span>
+            <span>
+              <b>{stats.tasks}</b>个提醒
+            </span>
+          </div>
+          <button className="primary" onClick={restore}>
+            <Check size={17} />
+            覆盖恢复这份备份
+          </button>
+          <button className="linkBtn" onClick={() => setPending(null)}>
+            取消
+          </button>
+        </div>
+      )}
+      <p className="backupNote">
+        当前版本 v{APP_VERSION} · 换机或重装前建议先导出备份。
+      </p>
+    </>
   );
 }

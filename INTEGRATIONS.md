@@ -17,7 +17,9 @@
 - 栏目：
   - 学生关注：教学考试 `jxks.htm` + 党政事务 `dzsw.htm` + 校园活动 `xyhd.htm` + 招生就业 `zsjy.htm`
   - 全部、教学考试、党政事务、校园活动、创新创业、招生就业、其他
-- 读取：主 WebView 调用 `Connect.fetchText(url)`；原生仅允许 `https://bulletin.nuist.edu.cn/`，不携带任何 Cookie，超时 8s/12s，响应上限 1.6MB。
+- 读取：主 WebView 调用 `Connect.fetchTextAsync(url, token)`，原生在后台线程池请求后通过 `window.__nativeFetch(token)` 回调，再由 `fetchTextResult(token)` 取回；原生仅允许 `https://bulletin.nuist.edu.cn/`，不携带任何 Cookie，超时 6s/9s，响应上限 1.6MB。禁止在 JS 线程同步等待网络。
+- 导出：`Connect.saveTextFile(name, mime, content)` 通过系统文件选择器保存 JSON 备份与 ICS 课表；主线程回调见 `MainActivity.onActivityResult`。
+- 提醒：`ReminderScheduler` 持久化最近一次排程到 `reminder_prefs`，`ReminderBootReceiver` 在开机/应用更新后恢复；最多排 160 条，JS 侧对上课提醒滚动排未来 35 天。
 - 公告站对移动 UA 返回另一套移动版页面；原生请求使用桌面 UA 读取标准列表页，并兼容无 `Content-Encoding` 头的 gzip 响应（按 gzip 魔数判断）。
 - 解析在 `src/official.js` 的 `parseBulletinList()` 中完成，结果按日期排序并把「假期 / 校历 / 教学」等标记为重要；首页「校园快讯」优先展示假期/重要通知。
 - 缓存：`data.noticeCache[category]`，30 分钟内不重复请求；保存于本机加密 IndexedDB。

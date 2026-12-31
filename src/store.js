@@ -46,6 +46,9 @@ export async function erase() {
   await queue.catch(() => {});
   await del("campus-v1");
   await del("deviceKey");
-  window.Connect?.schedule("[]");
+  try {
+    window.Connect?.clearWebData?.();
+    window.Connect?.schedule?.("[]");
+  } catch {}
   location.reload();
 }

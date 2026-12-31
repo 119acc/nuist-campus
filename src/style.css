@@ -21,6 +21,8 @@
   --clay-soft: #fae8dc;
   --gold: #c9952c;
   --gold-soft: #f8efd9;
+  --blue: #2f6690;
+  --blue-soft: #e1edf7;
   --line: #e4ddcf;
   --line-strong: #d5ccba;
   --nav: rgba(255, 252, 244, 0.93);
@@ -49,6 +51,8 @@
   --clay-soft: #402a21;
   --gold: #e7b65a;
   --gold-soft: #3b2f1a;
+  --blue: #8cc4ea;
+  --blue-soft: #1d3345;
   --line: #28352f;
   --line-strong: #3a4841;
   --nav: rgba(23, 32, 28, 0.94);
@@ -225,6 +229,13 @@ header h1 { flex: 1; }
   color: var(--ink);
   font-weight: 560;
 }
+label.line {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.backupCard { padding: 2px 0; }
+.backupCard label.line { padding: 13px 15px; }
 .line + .line { border-top: 1px solid var(--line); }
 .line > :first-child:is(svg) { color: var(--pine); width: 19px; }
 .line > :last-child:not(:first-child):not(select) { margin-left: auto; flex-shrink: 0; color: var(--muted); }
@@ -1567,6 +1578,142 @@ footer {
 @keyframes slide { from { transform: translateY(16%); opacity: 0.5; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 1s linear infinite; }
+
+/* —— 首页常用工具宫格 —— */
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.toolTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 2px 10px;
+  border-radius: 17px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+.toolTile b {
+  font-size: 11px;
+  font-weight: 690;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.toolIcon {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.toolTile.tone-add .toolIcon,
+.toolTile.tone-parcels .toolIcon {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+.toolTile.tone-map .toolIcon,
+.toolTile.tone-term .toolIcon {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.toolTile.tone-notice .toolIcon,
+.toolTile.tone-backup .toolIcon {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.toolTile.tone-alerts .toolIcon {
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.toolBadge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--clay);
+  color: #fffaf0;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 15px;
+  text-align: center;
+  border: 1.5px solid var(--surface);
+}
+
+/* —— 课程管理与整门课分组 —— */
+.scopeTabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.scopeTabs button {
+  flex: 1;
+  height: 32px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.scopeTabs button.active {
+  background: var(--pine);
+  color: #fffdf7;
+  box-shadow: 0 3px 8px rgba(23, 98, 78, 0.18);
+}
+:root[data-mode="dark"] .scopeTabs button.active { color: #081a14; }
+.manageHint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.groupList, .groupRecords {
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.groupRecords { padding: 2px 10px; }
+
+/* —— 导入预览冲突提示 —— */
+.previewConflict {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--gold-soft);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  color: var(--ink);
+}
+.previewConflict b { font-size: 12px; color: var(--gold); }
+.previewConflict small { font-size: 10px; line-height: 1.5; color: var(--muted); }
+.conflictInline { margin-top: 12px; }
+
+/* —— 备份与导出 —— */
+.backupCard { padding: 2px 10px; margin-bottom: 10px; }
+.backupPreview { padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.backupPreview .previewStats { grid-template-columns: repeat(3, 1fr); }
+.backupNote { font-size: 10.5px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+.dangerLink { color: var(--clay); font-size: 12px; padding: 10px 0; }
 @media (min-width: 550px) {
   body { background: color-mix(in srgb, var(--bg) 90%, #6f806f); }
   #root { box-shadow: 0 0 68px rgba(43, 55, 43, 0.15); }

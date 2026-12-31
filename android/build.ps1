@@ -4,6 +4,19 @@ $toolsDir=Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
 $jar=Join-Path $env:ANDROID_HOME "platforms\android-36\android.jar"
 $keystore=Join-Path $env:USERPROFILE ".android\debug.keystore"
 if(!(Test-Path $keystore)){throw 'Android debug keystore missing. See README.'}
+$versionCode="2"
+$versionName="1.1.0"
+$keyAlias="androiddebugkey"; $storePass="android"; $keyPass="android"
+$releaseProps=Join-Path $PSScriptRoot "release.properties"
+if(Test-Path $releaseProps){
+    $props=@{}
+    Get-Content $releaseProps | ForEach-Object { if($_ -match '^\s*([^#=]+)=(.*)$'){ $props[$matches[1].Trim()]=$matches[2].Trim() } }
+    $candidate=if($props['storeFile']){Join-Path $PSScriptRoot $props['storeFile']}else{""}
+    if($candidate -and (Test-Path $candidate) -and $props['storePassword']){
+        $keystore=$candidate; $keyAlias=$props['keyAlias']; $storePass=$props['storePassword']; $keyPass=if($props['keyPassword']){$props['keyPassword']}else{$storePass}
+        Write-Host "Signing with release keystore: $keystore"
+    }
+}
 function Invoke-BuildStep($exe) {
  & $exe @args
  if($LASTEXITCODE -ne 0){throw "Build failed in $exe"}
@@ -15,7 +28,8 @@ New-Item -ItemType Directory -Path "$build\classes","$build\dex" | Out-Null
 $manifest=Join-Path $PSScriptRoot "src\main\AndroidManifest.xml"
 $tempManifest=Join-Path $build "AndroidManifest.xml"
 $content=[IO.File]::ReadAllText($manifest,[Text.Encoding]::UTF8)
-$content=$content -replace '<manifest ', '<manifest package="life.nuistcampus.app" android:versionCode="1" android:versionName="1.0.0" '
+$manifestOpen='<manifest package="life.nuistcampus.app" android:versionCode="'+$versionCode+'" android:versionName="'+$versionName+'" '
+$content=$content -replace '<manifest ',$manifestOpen
 $content=[regex]::Replace($content,'(<manifest[^>]*>)',"`$1`n    <uses-sdk android:minSdkVersion=`"28`" android:targetSdkVersion=`"36`" />",1)
 [IO.File]::WriteAllText($tempManifest,$content,(New-Object Text.UTF8Encoding($false)))
 
@@ -29,5 +43,5 @@ Copy-Item ..\dist "$build\assets" -Recurse
 Invoke-BuildStep jar uf "$build\base.apk" -C "$build" assets
 Invoke-BuildStep jar uf "$build\base.apk" -C "$build\dex" classes.dex
 Invoke-BuildStep "$toolsDir\zipalign.exe" -f -p 4 "$build\base.apk" "$build\aligned.apk"
-Invoke-BuildStep "$toolsDir\apksigner.bat" sign --ks $keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out NUIST-Campus.apk "$build\aligned.apk"
+Invoke-BuildStep "$toolsDir\apksigner.bat" sign --ks $keystore --ks-key-alias $keyAlias --ks-pass "pass:$storePass" --key-pass "pass:$keyPass" --out NUIST-Campus.apk "$build\aligned.apk"
 Invoke-BuildStep "$toolsDir\apksigner.bat" verify --verbose NUIST-Campus.apk
