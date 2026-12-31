@@ -2,6 +2,7 @@ package life.nuistcampus.app;
 import android.Manifest;
 import android.app.*;
 import android.content.*;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -74,6 +75,27 @@ public class MainActivity extends Activity {
         catch(ActivityNotFoundException e){android.widget.Toast.makeText(this,"请先安装浏览器",0).show();}
     }
     private WebView reader;
+    // 读校历正文，并按官网 DOM 的日期单元格提取节假日/寒暑假休课日：
+    // 节假日常以节日名（如“国庆节”）标注，其后相邻休息日标“休”；寒暑假整行标注行名。
+    private static final String CAL_READER_JS =
+        "(()=>{var names=['元旦节','元旦','春节','除夕','清明节','劳动节','端午节','中秋节','国庆节'];"
+        +"var lines=[];var last='';"
+        +"document.querySelectorAll('td[id]').forEach(function(td){"
+        +"if(!/^gl_[0-9]{8}$/.test(td.id))return;"
+        +"var id=td.id.slice(3);"
+        +"var lunar=td.querySelector('.show-detail-td-lunar_calendar');"
+        +"var txt=lunar?lunar.textContent.trim():'';"
+        +"var tr=td.closest('tr');"
+        +"var labels=tr?Array.prototype.map.call(tr.querySelectorAll('.show-detail-td-label'),function(x){return x.textContent.trim();}):[];"
+        +"var vac=labels.indexOf('寒假')>=0?'寒假':labels.indexOf('暑假')>=0?'暑假':'';"
+        +"var name='';"
+        +"if(vac){name=vac;last='';}"
+        +"else if(txt==='休'){name=last||'休';}"
+        +"else if(names.indexOf(txt)>=0){name=txt;last=name;}"
+        +"else{last='';}"
+        +"if(name)lines.push(id.slice(0,4)+'-'+id.slice(4,6)+'-'+id.slice(6,8)+'|'+name);"
+        +"});"
+        +"return document.body.innerText+'\\n#REST_DAYS\\n'+lines.join('\\n');})()";
     private void calendarResult(WebView from,String raw){
         if(from!=reader)return;
         reader=null;
@@ -374,7 +396,7 @@ public class MainActivity extends Activity {
     }
     private void pollPage(WebView v){
         if(reader!=v)return;
-        v.evaluateJavascript("document.body.innerText",s->{
+        v.evaluateJavascript(CAL_READER_JS,s->{
             if(s!=null&&s.length()<50000&&s.contains("第二学期")&&s.indexOf("1st")!=s.lastIndexOf("1st"))calendarResult(v,s);
             else web.postDelayed(()->pollPage(v),500);
         });
@@ -688,6 +710,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         openParcels.set("life.nuistcampus.app.PARCELS".equals(getIntent().getAction()));
         ReminderScheduler.ensureChannel(this);
+        if((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         try{web=new WebView(this);}
         catch(RuntimeException unavailable){startupProblem("SYSTEM");return;}
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

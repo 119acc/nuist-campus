@@ -1,15 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
-import {
-  RefreshCw,
-  Truck,
-  ChevronRight,
-  Check,
-  CalendarSync as CalendarIcon,
-} from "lucide-react";
-import { common, activeTerm } from "./api-model.js";
-import { week } from "./campus";
-import { fetchSchoolCalendar } from "./calendar-sync.js";
-const isNative = !!window.Connect;
+import React, { useState } from "react";
+import { RefreshCw, ChevronRight } from "lucide-react";
+import { common } from "./api-model.js";
 async function request(path) {
   let resp;
   try {
@@ -24,55 +15,6 @@ async function request(path) {
   if (!resp.ok)
     throw Error((await resp.json().catch(() => null))?.error || "服务暂不可用");
   return resp;
-}
-export function CalendarSync({ ctx }) {
-  let [busy, set] = useState(false),
-    [error, msg] = useState("");
-  let cal = ctx.data.calendar;
-  async function sync() {
-    set(true);
-    msg("");
-    try {
-      let c = await fetchSchoolCalendar();
-      if (!c.terms?.length || !c.counts?.length)
-        throw Error("未能获取有效校历");
-      let term = activeTerm(ctx.today, c);
-      if (!term) throw Error("当前日期不在校历范围内");
-      ctx.update({ calendar: { ...c, synced: c.synced || Date.now() }, term: "" });
-      msg(
-        "已跟随学校校历 · " +
-          (week(ctx.today, term.start) <= term.weeks
-            ? "当前第 " + week(ctx.today, term.start) + " 周"
-            : "教学周外"),
-      );
-    } catch (e) {
-      msg(e.message);
-    } finally {
-      set(false);
-    }
-  }
-  return (
-    <div className="online">
-      <button disabled={busy} type="button" className="soft" onClick={sync}>
-        <CalendarIcon size={18} />
-        {busy ? "读取学校公开校历…" : "同步南信大校历"}
-      </button>
-      {cal && (
-        <>
-          <small>
-            秋季 {cal.terms[0]} · {cal.counts[0]} 周
-          </small>
-          <small>
-            春季 {cal.terms[1]} · {cal.counts[1]} 周
-          </small>
-          <small>校历更新于 {new Date(cal.synced).toLocaleString()}</small>
-        </>
-      )}
-      <small role="status">
-        {error || "同步后按校历计算教学周，保留已有课程日期。"}
-      </small>
-    </div>
-  );
 }
 export function Directory({ ctx }) {
   let [busy, set] = useState(false),

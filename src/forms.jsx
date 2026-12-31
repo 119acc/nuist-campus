@@ -34,11 +34,11 @@ import {
   adjust,
   courseNameKey,
 } from "./campus";
-import { CalendarSync } from "./online";
 import {
   calendarInsight,
   calendarHeadline,
   calendarEnd,
+  restRanges,
 } from "./api-model";
 import { readCourses } from "./imports";
 import { parseEduCourses, hasEduBridge } from "./edu";
@@ -391,6 +391,8 @@ export function Term({ ctx }) {
   const cal = ctx.data.calendar;
   const insight = calendarInsight(cal, ctx.today);
   const head = calendarHeadline(insight);
+  const ranges = restRanges(cal);
+  const nextRest = ranges.find((r) => r.start > ctx.today);
   const terms = cal?.terms?.length
     ? cal.terms.map((start, i) => ({
         start,
@@ -399,6 +401,29 @@ export function Term({ ctx }) {
         index: i,
       }))
     : [];
+  const stale =
+    !cal?.terms?.length ||
+    !cal?.counts?.length ||
+    !cal.rest ||
+    Date.now() - (cal.synced || 0) >= 7 * 86400000;
+  const [checking, setChecking] = useState(stale);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!stale) return;
+    let alive = true;
+    setChecking(true);
+    setError("");
+    Promise.resolve(ctx.ensureCalendar?.())
+      .catch((e) => {
+        if (alive) setError(e?.message || "暂时无法读取学校校历");
+      })
+      .finally(() => {
+        if (alive) setChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   return (
     <>
       <div className="card calDetail">
@@ -411,7 +436,7 @@ export function Term({ ctx }) {
             <small>
               {insight
                 ? insight.schoolYear + " · " + insight.termName
-                : "学校校历尚未同步"}
+                : "自动读取学校校历"}
             </small>
           </span>
         </div>
@@ -428,12 +453,16 @@ export function Term({ ctx }) {
           </>
         ) : (
           <p className="manageHint">
-            还没有读取学校校历，点下方「同步南信大校历」或「打开官网校历」查看官方页面。
+            {checking
+              ? "正在自动读取学校校历…"
+              : error
+                ? "暂时无法读取学校校历，将自动重试；也可以点下方打开官网校历。"
+                : "尚未读取学校校历，打开本页时会自动获取。"}
           </p>
         )}
         {cal?.synced ? (
           <small className="calSynced">
-            上次同步：{new Date(cal.synced).toLocaleString()}
+            校历更新于：{new Date(cal.synced).toLocaleString()}
           </small>
         ) : null}
       </div>
@@ -460,6 +489,52 @@ export function Term({ ctx }) {
         </div>
       )}
 
+      {ranges.length > 0 ? (
+        <>
+          <div className="restHeading">
+            <b>节假日与休课</b>
+            <small>自动读取学校校历，休课日不上课、不提醒</small>
+          </div>
+          <div className="card termList restList">
+            {ranges.map((r) => {
+              const active = r.start <= ctx.today && ctx.today <= r.end;
+              const upcoming = nextRest && nextRest.start === r.start;
+              const past = r.end < ctx.today;
+              return (
+                <div
+                  key={r.start + r.name}
+                  className={
+                    "termRow restRow" +
+                    (active ? " current" : "") +
+                    (past ? " past" : "")
+                  }
+                >
+                  <span className="termBadge">休</span>
+                  <span className="grow">
+                    <b>{r.name}</b>
+                    <small>
+                      {r.start === r.end
+                        ? `${md(r.start)} ${wd(r.start)}`
+                        : `${md(r.start)} – ${md(r.end)}`}{" "}
+                      · {r.days} 天
+                    </small>
+                  </span>
+                  {active ? <em>今天休课</em> : upcoming ? <em>下一次</em> : null}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : cal?.rest ? (
+        <p className="manageHint">校历暂未标注节假日或寒暑假。</p>
+      ) : cal ? (
+        <p className="manageHint">
+          {checking
+            ? "正在自动更新节假日信息…"
+            : "节假日信息会在下次自动读取校历后显示。"}
+        </p>
+      ) : null}
+
       <button
         type="button"
         className="primary"
@@ -468,33 +543,9 @@ export function Term({ ctx }) {
         <ExternalLink size={16} />
         打开官网校历
       </button>
-
-      <CalendarSync ctx={ctx} />
-
-      <Form
-        label="保存教学周"
-        onSave={(v) => {
-          if (monday(v.term) !== v.term) throw Error("请选择第一周的周一");
-          ctx.finish({ term: v.term }, "已设置教学周");
-        }}
-      >
-        <Field
-          key={ctx.term}
-          name="term"
-          type="date"
-          label="第 1 周的周一"
-          defaultValue={ctx.term}
-          required
-        />
-        <p>手动设置仅影响周次和新课程；点击「跟随校历」会自动按学校校历计算。</p>
-        <button
-          type="button"
-          className="soft"
-          onClick={() => ctx.finish({ term: "" }, "已恢复自动识别")}
-        >
-          跟随校历
-        </button>
-      </Form>
+      <small className="calAutoNote">
+        校历与节假日均自动读取自学校官方校历，无需手动设置。
+      </small>
     </>
   );
 }

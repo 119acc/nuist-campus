@@ -53,7 +53,13 @@ import {
 } from "./campus";
 import { APP_VERSION } from "./version";
 import { NoticeEntry } from "./ParcelTools.jsx";
-import { activeTerm, calendarInsight, calendarHeadline } from "./api-model";
+import {
+  activeTerm,
+  calendarInsight,
+  calendarHeadline,
+  restName,
+  restHint,
+} from "./api-model";
 import { lifeApps, statuses } from "./adapters";
 import { CAMPUS_LINKS } from "./official";
 import { permission } from "./reminders";
@@ -188,6 +194,7 @@ export function Recent({ ctx, expanded = false }) {
 function CalendarCard({ ctx }) {
   const cal = ctx.data.calendar;
   const insight = calendarInsight(cal, ctx.today);
+  const restTip = restHint(cal, ctx.today);
   const head = insight
     ? calendarHeadline(insight)
     : (() => {
@@ -195,8 +202,8 @@ function CalendarCard({ ctx }) {
         const inTerm = w > 0 && w <= 20;
         return {
           title: inTerm ? "第 " + w + " 周" : "教学周外",
-          subtitle: "校历数据尚未同步，点按查看与同步",
-          meta: "按默认学期估算 · 可在详情页同步学校校历",
+          subtitle: "校历暂未读取，点按查看",
+          meta: "将自动读取学校公开校历",
           progress: inTerm ? Math.max(3, Math.min(100, Math.round((w / 20) * 100))) : 0,
         };
       })();
@@ -231,22 +238,29 @@ function CalendarCard({ ctx }) {
         <i style={{ width: head.progress + "%" }} />
       </div>
       <small className="calMeta">{head.meta}</small>
+      {restTip && (
+        <small className={"calRestHint" + (restTip.kind === "today" ? " live" : "")}>
+          <CalendarDays size={12} />
+          {restTip.text}
+        </small>
+      )}
     </button>
   );
 }
 
 export function Home({ ctx }) {
-  const { now, today, term, all, data, open, go } = ctx;
+  const { now, today, term, all, classes, data, open, go } = ctx;
   const w = week(today, term);
-  const maxW = data.term ? 20 : activeTerm(today, data.calendar)?.weeks || 20;
-  const next = all.find((c) => c.at > now);
-  const current = all.find((c) => c.at <= now && now < c.until);
+  const maxW = activeTerm(today, data.calendar)?.weeks || 20;
+  const todayRest = restName(data.calendar, today);
+  const next = classes.find((c) => c.at > now);
+  const current = classes.find((c) => c.at <= now && now < c.until);
   const pending = data.parcels.filter((p) => p.status === "待取件");
   const transit = data.parcels.filter((p) => p.status === "运输中").length;
   const tasks = data.tasks.filter((t) => !t.done);
   const laterToday =
     next && next.on === today
-      ? all.filter((c) => c.on === today && c.at > next.at)
+      ? classes.filter((c) => c.on === today && c.at > next.at)
       : [];
   const nextDay =
     next &&
@@ -286,6 +300,16 @@ export function Home({ ctx }) {
           <ChevronDown size={14} />
         </span>
       </button>
+
+      {todayRest && (
+        <div className="homeRestNotice">
+          <CalendarDays size={16} />
+          <span className="grow">
+            <b>今天校历休课 · {todayRest}</b>
+            <small>今日课程和上课提醒已自动暂停</small>
+          </span>
+        </div>
+      )}
 
       <button
         className={"nextCard" + (next ? "" : " empty")}
@@ -433,16 +457,19 @@ export function Home({ ctx }) {
 }
 
 export function Schedule({ ctx }) {
-  const { open, selected, select, today, term, all, data } = ctx;
+  const { open, selected, select, today, term, all, classes, data, tip } = ctx;
   const touch = useRef(null);
   const swiped = useRef(false);
   const mondayKey = monday(selected);
-  const termStart = data.term || activeTerm(selected, data.calendar)?.start || term;
+  const active = activeTerm(selected, data.calendar);
+  const termStart = active?.start || term;
   const w = week(selected, termStart);
-  const maxW = data.term ? 20 : activeTerm(selected, data.calendar)?.weeks || 20;
-  const weekEvents = all.filter((c) => monday(c.on) === mondayKey);
+  const maxW = active?.weeks || 20;
+  const weekEvents = classes.filter((c) => monday(c.on) === mondayKey);
   const laidOut = layoutWeek(weekEvents, (c) => day(c.on));
-  const dayEvents = all.filter((c) => c.on === selected);
+  const dayEvents = classes.filter((c) => c.on === selected);
+  const rawDayCount = all.filter((c) => c.on === selected).length;
+  const selectedRest = restName(data.calendar, selected);
   const todayIndex =
     today >= mondayKey && today <= add(mondayKey, 6) ? day(today) - 1 : -1;
 
@@ -455,6 +482,12 @@ export function Schedule({ ctx }) {
       0,
       Math.min(6, Math.floor(((e.clientX - rect.left) / rect.width) * 7)),
     );
+    const cellDate = add(mondayKey, col);
+    const rest = restName(data.calendar, cellDate);
+    if (rest) {
+      tip(`${md(cellDate)} ${rest} · 校历休课`);
+      return;
+    }
     const row = Math.max(
       0,
       Math.min(
@@ -560,20 +593,25 @@ export function Schedule({ ctx }) {
           <span className="ttDaySpacer" />
           {Array.from("一二三四五六日", (s, i) => {
             const date = add(mondayKey, i);
+            const rest = restName(data.calendar, date);
             return (
               <button
                 key={date}
                 className={[
                   date === today ? "today" : "",
                   date === selected ? "selected" : "",
+                  rest ? "rest" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
                 onClick={() => select(date)}
-                aria-label={md(date) + " 周" + s}
+                aria-label={
+                  md(date) + " 周" + s + (rest ? " · " + rest + "休课" : "")
+                }
               >
                 <small>{s}</small>
                 <b>{+date.slice(-2)}</b>
+                {rest && <em className="ttRestTag">休</em>}
               </button>
             );
           })}
@@ -601,6 +639,20 @@ export function Schedule({ ctx }) {
                 ))}
               </div>
               <div className="ttGrid" onClick={addAtCell}>
+                {Array.from({ length: 7 }, (_, i) => {
+                  const date = add(mondayKey, i);
+                  if (!restName(data.calendar, date)) return null;
+                  return (
+                    <i
+                      key={"rest-" + date}
+                      className="ttRestCol"
+                      style={{
+                        left: `${(i / 7) * 100}%`,
+                        width: `${100 / 7}%`,
+                      }}
+                    />
+                  );
+                })}
                 {todayIndex >= 0 && (
                   <i
                     className="ttTodayCol"
@@ -650,7 +702,7 @@ export function Schedule({ ctx }) {
               </div>
             </div>
             <p className="ttHint">
-              左右滑动切换周 · 点课程看详情，点空白格可直接添加课程
+              左右滑动切换周 · 点空白格添加，休课日自动暂停
             </p>
           </>
         )}
@@ -662,16 +714,32 @@ export function Schedule({ ctx }) {
       >
         {md(selected)} {wd(selected)}
       </Head>
-      <div className="card courseList">
-        {dayEvents.length ? (
-          dayEvents.map((c) => <CourseRow ctx={ctx} key={c.id + c.on} c={c} />)
-        ) : (
-          <div className="dayEmpty">
+      {selectedRest ? (
+        <div className="card restNotice">
+          <span className="restNoticeIcon">
             <CalendarDays size={19} />
-            <span>这一天没有课程安排</span>
-          </div>
-        )}
-      </div>
+          </span>
+          <span className="grow">
+            <b>{selectedRest} · 校历休课</b>
+            <small>
+              {rawDayCount > 0
+                ? `按学校校历休课，当天 ${rawDayCount} 节课程已自动暂停，不会触发上课提醒`
+                : "按学校校历休课，当天课程与上课提醒已自动暂停"}
+            </small>
+          </span>
+        </div>
+      ) : (
+        <div className="card courseList">
+          {dayEvents.length ? (
+            dayEvents.map((c) => <CourseRow ctx={ctx} key={c.id + c.on} c={c} />)
+          ) : (
+            <div className="dayEmpty">
+              <CalendarDays size={19} />
+              <span>这一天没有课程安排</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <button className="line allCourses" onClick={() => open("manage")}>
         <Settings2 size={19} />

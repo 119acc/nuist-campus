@@ -380,6 +380,19 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   border-radius: 99px;
   padding: 5px 9px 5px 11px;
 }
+.homeRestNotice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  padding: 10px 13px;
+  border-radius: 16px;
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+.homeRestNotice > svg { flex: none; }
+.homeRestNotice b { display: block; font-size: 12.5px; color: var(--clay); }
+.homeRestNotice small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
 
 .nextCard {
   position: relative;
@@ -738,6 +751,45 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 :root[data-mode="dark"] .ttDays button.selected { color: #081a14; }
 :root[data-mode="dark"] .ttDays button.selected small,
 :root[data-mode="dark"] .ttDays button.selected b { color: #081a14; }
+.ttDays button.rest b { color: var(--clay); }
+.ttDays button.rest.today { background: var(--clay-soft); }
+.ttDays button.rest.today small, .ttDays button.rest.today b { color: var(--clay); }
+.ttDays button.rest.selected {
+  background: var(--clay);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--clay) 26%, transparent);
+}
+.ttDays button.rest.selected small, .ttDays button.rest.selected b { color: #fffaf0; }
+:root[data-mode="dark"] .ttDays button.rest.selected { color: #2a1509; }
+:root[data-mode="dark"] .ttDays button.rest.selected small,
+:root[data-mode="dark"] .ttDays button.rest.selected b { color: #2a1509; }
+.ttRestTag {
+  position: absolute;
+  top: -2px;
+  right: 1px;
+  font-style: normal;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 750;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: var(--clay);
+  color: #fff;
+  pointer-events: none;
+}
+.ttDays button.selected .ttRestTag { background: #fffaf0; color: var(--clay); }
+:root[data-mode="dark"] .ttDays button.selected .ttRestTag { background: #2a1509; color: #ffb28f; }
+.ttRestCol {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--clay) 10%, transparent) 0 5px,
+    transparent 5px 10px
+  );
+}
 .ttBody {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
@@ -900,6 +952,25 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   font-size: 13px;
 }
 .dayEmpty svg { color: var(--pine); }
+.restNotice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+}
+.restNoticeIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+.restNotice b { display: block; font-size: 14px; color: var(--ink); }
+.restNotice small { display: block; font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
 .allCourses {
   border-radius: 18px;
   background: var(--surface);
@@ -1828,6 +1899,40 @@ footer {
   color: var(--pine);
 }
 .termRow.current .termBadge { background: var(--pine); color: #fffdf7; }
+.calRestHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--clay-soft);
+  color: var(--clay);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.calRestHint svg { flex: none; }
+.restHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 2px 0;
+}
+.restHeading b { font-size: 14px; }
+.restHeading small { font-size: 10.5px; color: var(--muted); text-align: right; }
+.restRow .termBadge { background: var(--clay-soft); color: var(--clay); }
+.restRow.current .termBadge { background: var(--clay); color: #fffdf7; }
+.restRow em { background: var(--clay-soft); color: var(--clay); }
+.restRow.past { opacity: 0.55; }
+.calAutoNote {
+  display: block;
+  margin: 2px 6px 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
 
 /* 首页快递卡片补充 */
 .parcelStrip small {

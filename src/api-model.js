@@ -42,7 +42,68 @@ export function parseCalendar(text) {
     )
   )
     throw Error("周次不连续");
-  return { terms, counts: counts.map((a) => a.length), synced: Date.now() };
+  const rest = parseRestBlock(text);
+  return { terms, counts: counts.map((a) => a.length), rest, synced: Date.now() };
+}
+
+/** 原生/网页读取器会在校历正文后附加 #REST_DAYS 段，每行：YYYY-MM-DD|节日名或寒假/暑假。 */
+function parseRestBlock(text) {
+  const at = text.indexOf("#REST_DAYS");
+  if (at < 0) return null;
+  const rest = {};
+  for (const line of text.slice(at).split(/\r?\n/).slice(1)) {
+    const m = /^(\d{4}-\d{2}-\d{2})\|([^|\r\n]{1,20})$/.exec(line.trim());
+    if (!m) continue;
+    const name = m[2].trim();
+    if (name) rest[m[1]] = name;
+  }
+  return rest;
+}
+
+/** 某个日期是否在学校校历标注的休课日（法定节假日或寒暑假）。 */
+export function restName(cal, date) {
+  const rest = cal?.rest;
+  if (!rest || typeof rest !== "object" || Array.isArray(rest)) return "";
+  return typeof rest[date] === "string" ? rest[date] : "";
+}
+export function isRestDay(cal, date) {
+  return !!restName(cal, date);
+}
+export function skipRestDays(events, cal) {
+  return (events || []).filter((c) => !isRestDay(cal, c?.on));
+}
+
+/**
+ * 把逐日休课标记压缩成连续区间：
+ * [{ name, start, end, days }]，用于校历详情和下一次休课提示。
+ */
+export function restRanges(cal) {
+  const rest = cal?.rest;
+  if (!rest || typeof rest !== "object" || Array.isArray(rest)) return [];
+  const dates = Object.keys(rest)
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const out = [];
+  for (const date of dates) {
+    const name = String(rest[date] || "休").trim().slice(0, 12) || "休";
+    const last = out[out.length - 1];
+    if (last && last.name === name && add(last.end, 1) === date) {
+      last.end = date;
+      last.days += 1;
+    } else {
+      out.push({ name, start: date, end: date, days: 1 });
+    }
+  }
+  return out;
+}
+
+/** 首页校历卡片上的休课提示：今天休课优先，其次展示下一次休课。 */
+export function restHint(cal, today) {
+  const name = restName(cal, today);
+  if (name) return { kind: "today", text: `今天休课 · ${name}` };
+  const next = restRanges(cal).find((r) => r.start > today);
+  if (next) return { kind: "next", text: `下次休课 · ${next.name} ${md(next.start)}` };
+  return null;
 }
 export function activeTerm(s, cal) {
   if (!cal?.terms) return null;

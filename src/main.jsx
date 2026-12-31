@@ -22,7 +22,7 @@ import {
 import { Directory } from "./online";
 import { FreeTrack, NoticeSettings } from "./ParcelTools.jsx";
 import { mergeParcels } from "./free";
-import { activeTerm } from "./api-model";
+import { activeTerm, skipRestDays } from "./api-model";
 import { load, save, erase } from "./store";
 import {
   id,
@@ -226,7 +226,7 @@ function CourseGroupPanel({ ctx, x }) {
 }
 
 function Panel({ ctx, kind, x }) {
-  let { data, now, all, open, finish, update, tip, confirm } = ctx;
+  let { data, now, classes, open, finish, update, tip, confirm } = ctx;
   switch (kind) {
     case "term":
       return <Term ctx={ctx} />;
@@ -522,7 +522,7 @@ function Panel({ ctx, kind, x }) {
               </button>
             ))}
           {data.lead > 0 &&
-            all
+            classes
               .filter((c) => c.at > now)
               .slice(0, 5)
               .map((c) => (
@@ -636,7 +636,30 @@ function App({ seed }) {
     [failed, fail] = useState(false);
   let timer = useRef(),
     last = useRef(Date.now()),
+    calendarFetch = useRef(null),
     sheet = useRef();
+  function ensureCalendar(force = false) {
+    const cal = data.calendar;
+    const fresh =
+      cal?.terms?.length &&
+      cal?.counts?.length &&
+      cal.rest &&
+      Date.now() - (cal.synced || 0) < 7 * 86400000;
+    if (!force && fresh) return Promise.resolve(cal);
+    if (calendarFetch.current) return calendarFetch.current;
+    calendarFetch.current = fetchSchoolCalendar()
+      .then((c) => {
+        if (!c?.terms?.length || !c?.counts?.length)
+          throw Error("未能获取有效校历");
+        const next = { ...c, synced: c.synced || Date.now() };
+        set((d) => ({ ...d, calendar: next }));
+        return next;
+      })
+      .finally(() => {
+        calendarFetch.current = null;
+      });
+    return calendarFetch.current;
+  }
   useEffect(() => {
     const saved = data.noticeCache?.student;
     if (saved && Date.now() - saved.at < 30 * 60 * 1000) return;
@@ -657,39 +680,29 @@ function App({ seed }) {
       stop = true;
     };
   }, []);
-  // 启动后自动扫描一次学校校历（没有数据或超过 7 天时），供首页校历卡片解读。
+  // 校历只自动读取：没有数据、旧数据缺少节假日信息或超过 7 天时后台更新一次。
   useEffect(() => {
     const cal = data.calendar;
     if (
       cal?.terms?.length &&
       cal?.counts?.length &&
+      cal.rest &&
       Date.now() - (cal.synced || 0) < 7 * 86400000
     )
       return;
-    let stop = false;
     const timer = setTimeout(() => {
-      fetchSchoolCalendar()
-        .then((c) => {
-          if (stop) return;
-          if (c?.terms?.length && c?.counts?.length) {
-            set((d) => ({
-              ...d,
-              calendar: { ...c, synced: c.synced || Date.now() },
-            }));
-          }
-        })
-        .catch(() => {});
+      ensureCalendar().catch(() => {});
     }, 1200);
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, []);
   let today = dateKey(new Date(now)),
-    term =
-      data.term || activeTerm(today, data.calendar)?.start || termFor(today);
+    term = activeTerm(today, data.calendar)?.start || data.calendar?.terms?.[0] || termFor(today);
   let all = useMemo(() => schedule(data.courses), [data.courses]);
-  let alarms = useMemo(() => reminders(data, all), [data, all]);
+  let classes = useMemo(
+    () => skipRestDays(all, data.calendar),
+    [all, data.calendar],
+  );
+  let alarms = useMemo(() => reminders(data, classes), [data, classes]);
   let due = alarms.some((t) => t.at <= now && !t.label.startsWith("上课"));
   let top = stack[stack.length - 1];
   function tip(s) {
@@ -829,6 +842,8 @@ function App({ seed }) {
     selected,
     select,
     all,
+    classes,
+    ensureCalendar,
     themeMode,
     open,
     go,

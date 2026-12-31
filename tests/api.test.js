@@ -5,7 +5,14 @@ import {
   calendarInsight,
   calendarHeadline,
   calendarEnd,
+  restName,
+  isRestDay,
+  restRanges,
+  restHint,
+  skipRestDays,
 } from "../src/api-model.js";
+import { stamp } from "../src/campus.js";
+import { reminders } from "../src/reminders.js";
 import { carrierSite, mergeParcels } from "../src/free.js";
 import { api } from "../provider.mjs";
 const notice = {
@@ -73,4 +80,77 @@ test("校历解读：学期中、假期中、开学前与结束后", () => {
   assert.equal(ended.status, "ended");
   assert.equal(calendarHeadline(ended).title, "教学周已结束");
   assert.equal(calendarInsight(null, "2026-12-31"), null);
+});
+
+const suffix = (n) => (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+function weeksText(month, firstDay, n) {
+  return Array.from({ length: n }, (_, i) => {
+    const k = i + 1;
+    return `${month}月 ${k}${suffix(k)} ${k === 1 ? firstDay : 7} \n`;
+  }).join("");
+}
+const restBlock = [
+  "#REST_DAYS",
+  "2026-09-25|中秋节",
+  "2026-09-26|中秋节",
+  "2026-09-27|中秋节",
+  "2026-10-01|国庆节",
+  "2026-10-02|国庆节",
+  "2027-01-18|寒假",
+  "2027-01-19|寒假",
+].join("\n");
+const calendarSample = `2026-2027学年 第一学期\n${weeksText(8, 31, 20)}第二学期\n${weeksText(2, 22, 18)}\n${restBlock}`;
+
+test("校历解析节假日与寒暑假，并压缩成连续休课区间", () => {
+  const cal = parseCalendar(calendarSample);
+  assert.deepEqual(cal.counts, [20, 18]);
+  assert.equal(cal.rest["2026-09-25"], "中秋节");
+  assert.equal(restName(cal, "2026-09-25"), "中秋节");
+  assert.equal(isRestDay(cal, "2026-09-25"), true);
+  assert.equal(isRestDay(cal, "2026-09-28"), false);
+  assert.deepEqual(restRanges(cal), [
+    { name: "中秋节", start: "2026-09-25", end: "2026-09-27", days: 3 },
+    { name: "国庆节", start: "2026-10-01", end: "2026-10-02", days: 2 },
+    { name: "寒假", start: "2027-01-18", end: "2027-01-19", days: 2 },
+  ]);
+  assert.deepEqual(restHint(cal, "2026-09-26"), {
+    kind: "today",
+    text: "今天休课 · 中秋节",
+  });
+  assert.deepEqual(restHint(cal, "2026-09-28"), {
+    kind: "next",
+    text: "下次休课 · 国庆节 10月1日",
+  });
+  assert.equal(restHint(cal, "2027-02-01"), null);
+  assert.equal(restHint({ terms: cal.terms, counts: cal.counts, rest: null }, "2026-09-26"), null);
+  assert.equal(parseCalendar(calendarSample.replace("#REST_DAYS", "")).rest, null);
+  const dirty = parseCalendar(
+    calendarSample.replace("2026-09-25|中秋节", "not-a-rest-line"),
+  );
+  assert.equal(restName(dirty, "2026-09-25"), "");
+  assert.equal(restName(dirty, "2026-09-26"), "中秋节");
+});
+
+test("校历休课日自动跳过课程并过滤上课提醒", () => {
+  const cal = parseCalendar(calendarSample);
+  const events = [
+    {
+      id: "a",
+      name: "软件工程",
+      on: "2026-09-25",
+      at: stamp("2026-09-25", "08:00"),
+    },
+    {
+      id: "b",
+      name: "软件工程",
+      on: "2026-09-28",
+      at: stamp("2026-09-28", "08:00"),
+    },
+  ];
+  const classes = skipRestDays(events, cal);
+  assert.deepEqual(classes.map((c) => c.on), ["2026-09-28"]);
+  const list = reminders({ tasks: [], parcels: [], lead: 15 }, classes);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, "b2026-09-28");
+  assert.equal(list[0].at, stamp("2026-09-28", "08:00") - 15 * 60000);
 });
