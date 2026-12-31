@@ -18,6 +18,47 @@ import org.json.*;
 public class MainActivity extends Activity {
     final String origin="https://appassets.androidplatform.net";
     WebView web;
+    final java.util.concurrent.ExecutorService fetchPool=java.util.concurrent.Executors.newFixedThreadPool(3);
+    final java.util.concurrent.ConcurrentHashMap<String,String> fetchResults=new java.util.concurrent.ConcurrentHashMap<>();
+    private static String fetchBulletinBlocking(String url){
+        try{
+            if(url==null||url.length()>600)return "";
+            java.net.URI p=new java.net.URI(url);
+            if(!"https".equalsIgnoreCase(p.getScheme())||p.getUserInfo()!=null||p.getPort()!=-1
+               ||!"bulletin.nuist.edu.cn".equalsIgnoreCase(p.getHost()))return "";
+            java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(6000);c.setReadTimeout(9000);
+                c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+                c.setRequestProperty("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                int st=c.getResponseCode();
+                if(st<200||st>=300)return "";
+                byte[] raw;
+                try(InputStream input=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    byte[] buf=new byte[8192];int n;
+                    while((n=input.read(buf))>0){
+                        if(out.size()+n>1600000)return "";
+                        out.write(buf,0,n);
+                    }
+                    raw=out.toByteArray();
+                }
+                // 公告栏主机可能返回无 Content-Encoding 头的 gzip 内容，按魔数判断。
+                if(raw.length>2&&(raw[0]&0xff)==0x1f&&(raw[1]&0xff)==0x8b){
+                    try(java.util.zip.GZIPInputStream gz=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(raw));
+                        ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                        byte[] buf=new byte[8192];int n;
+                        while((n=gz.read(buf))>0){
+                            if(out.size()+n>1600000)return "";
+                            out.write(buf,0,n);
+                        }
+                        return new String(out.toByteArray(),StandardCharsets.UTF_8);
+                    }
+                }
+                return new String(raw,StandardCharsets.UTF_8);
+            }finally{c.disconnect();}
+        }catch(Exception e){return "";}
+    }
     ValueCallback<Uri[]> upload;
     static final int PICK=9, SAVE=10;
     final List<String> apps=Arrays.asList("com.cainiao.wireless","com.tencent.mm","com.chaoxing.mobile","com.klcxkj.zqxy","com.qiekj.user");
@@ -113,10 +154,15 @@ public class MainActivity extends Activity {
         if(eduWeb==null)return;
         String adapter=assetText("adaptors/nuist.js");
         if(adapter.isEmpty()){Toast.makeText(this,"适配脚本缺失",0).show();return;}
-        eduStatus.setText("正在执行导入脚本…");
+        eduStatus.setText("正在读取教务课表…");
+        eduStatus.setTextColor(0xff17624e);
         // SHIM_JS 自带幂等守卫；原版脚本包在独立函数作用域内执行，避免同一页面重复点击时顶层 const 重复声明报错。
         String wrapped=SHIM_JS+"\n(function(){try{\n"+adapter+"\n}catch(e){if(window.shiguangBridge)window.shiguangBridge.showToast('脚本执行异常：'+(e&&e.message?e.message:String(e)));}\n})();";
         eduWeb.evaluateJavascript(wrapped,null);
+    }
+    private android.graphics.drawable.GradientDrawable roundBg(int color,float radius){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);d.setCornerRadius(radius);return d;
     }
     private void openEdu(){
         if(eduWeb!=null)return;
@@ -124,37 +170,50 @@ public class MainActivity extends Activity {
         final int dp=(int)(getResources().getDisplayMetrics().density+0.5f);
         eduRoot=new android.widget.LinearLayout(this);
         eduRoot.setOrientation(android.widget.LinearLayout.VERTICAL);
-        eduRoot.setBackgroundColor(0xffffffff);
+        eduRoot.setBackgroundColor(0xfff4f0e6);
 
         android.widget.LinearLayout bar=new android.widget.LinearLayout(this);
         bar.setOrientation(android.widget.LinearLayout.VERTICAL);
-        bar.setPadding(12*dp,8*dp,12*dp,4*dp);
-        bar.setBackgroundColor(0xfff3f6fb);
+        bar.setPadding(14*dp,12*dp,14*dp,9*dp);
+        bar.setBackgroundColor(0xfffffdf7);
 
         android.widget.LinearLayout topRow=new android.widget.LinearLayout(this);
         topRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         topRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.Button back=new android.widget.Button(this);
-        back.setText("返回应用");back.setTextSize(14);back.setAllCaps(false);
+        back.setText("‹ 返回");back.setTextSize(13);back.setAllCaps(false);
+        back.setTextColor(0xff17624e);
+        back.setBackground(roundBg(0xffe3efe9,12*dp));
+        back.setPadding(10*dp,5*dp,11*dp,6*dp);
+        back.setMinHeight(0);back.setMinimumHeight(0);back.setMinWidth(0);back.setMinimumWidth(0);
         back.setOnClickListener(v->closeEdu("已取消本次教务导入"));
         topRow.addView(back,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         android.widget.TextView title=new android.widget.TextView(this);
-        title.setText("教务课表导入");title.setTextSize(16);
-        title.setTextColor(0xff1a2433);title.setGravity(android.view.Gravity.CENTER);
+        title.setText("教务课表导入");title.setTextSize(17);
+        title.setTextColor(0xff17231f);title.setGravity(android.view.Gravity.CENTER);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         topRow.addView(title,new android.widget.LinearLayout.LayoutParams(0,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
+        android.widget.TextView badge=new android.widget.TextView(this);
+        badge.setText("南信大 · 金智教务");badge.setTextSize(10.5f);
+        badge.setTextColor(0xff758079);
+        topRow.addView(badge,new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         bar.addView(topRow);
 
         eduStatus=new android.widget.TextView(this);
-        eduStatus.setTextSize(13);eduStatus.setTextColor(0xff3c4b63);
-        eduStatus.setText("已就绪，登录后在教务页内打开课表，再点底部「一键导入」");
+        eduStatus.setTextSize(12);eduStatus.setTextColor(0xff66736c);
+        eduStatus.setLineSpacing(2*dp,1.0f);
+        eduStatus.setPadding(2*dp,7*dp,2*dp,0);
+        eduStatus.setText("登录教务后打开「我的课表」，再点底部「一键导入当前课表」");
         bar.addView(eduStatus);
         eduRoot.addView(bar);
 
         eduWeb=new WebView(this);
+        eduWeb.setBackgroundColor(0xffffffff);
         WebSettings s=eduWeb.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
@@ -187,21 +246,26 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,0,1));
 
         android.widget.LinearLayout bottom=new android.widget.LinearLayout(this);
-        bottom.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        bottom.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        bottom.setPadding(12*dp,6*dp,12*dp,8*dp);
-        bottom.setBackgroundColor(0xffffffff);
+        bottom.setOrientation(android.widget.LinearLayout.VERTICAL);
+        bottom.setPadding(12*dp,9*dp,12*dp,12*dp);
+        bottom.setBackgroundColor(0xfffffdf7);
+        android.widget.TextView tip=new android.widget.TextView(this);
+        tip.setText("在教务网页登录并打开课表后，再点下方按钮");tip.setTextSize(11.5f);tip.setTextColor(0xff758079);
+        tip.setPadding(2*dp,0,2*dp,7*dp);
+        bottom.addView(tip,new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         android.widget.Button runBtn=new android.widget.Button(this);
-        runBtn.setText("一键导入");runBtn.setTextSize(15);runBtn.setAllCaps(false);
+        runBtn.setText("一键导入当前课表");runBtn.setTextSize(15);runBtn.setAllCaps(false);
+        runBtn.setTextColor(0xfffffaf0);
+        runBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        runBtn.setBackground(roundBg(0xff17624e,14*dp));
+        runBtn.setPadding(14*dp,11*dp,14*dp,12*dp);
+        runBtn.setMinHeight(0);runBtn.setMinimumHeight(0);runBtn.setMinWidth(0);runBtn.setMinimumWidth(0);
         runBtn.setOnClickListener(v->runEduScript());
         bottom.addView(runBtn,new android.widget.LinearLayout.LayoutParams(
-            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
-        android.widget.TextView tip=new android.widget.TextView(this);
-        tip.setText("在网页中登录并打开课表后运行");tip.setTextSize(13);tip.setTextColor(0xff4a5568);
-        tip.setPadding(12*dp,0,0,0);
-        bottom.addView(tip,new android.widget.LinearLayout.LayoutParams(0,
-            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
         eduRoot.addView(bottom);
 
         container.addView(eduRoot,new android.widget.FrameLayout.LayoutParams(
@@ -394,45 +458,27 @@ public class MainActivity extends Activity {
                 return true;
             }catch(Exception e){return false;}
         }
-        /** 读取学校公告等公开网页；仅供主 WebView 调用，限制在公告栏 HTTPS 主机。 */
-        @JavascriptInterface public String fetchText(String url){
-            try{
-                if(url==null||url.length()>600)return "";
-                java.net.URI p=new java.net.URI(url);
-                if(!"https".equalsIgnoreCase(p.getScheme())||p.getUserInfo()!=null||p.getPort()!=-1
-                   ||!"bulletin.nuist.edu.cn".equalsIgnoreCase(p.getHost()))return "";
-                java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
-                try{
-                    c.setInstanceFollowRedirects(false);
-                    c.setConnectTimeout(8000);c.setReadTimeout(12000);
-                    c.setRequestProperty("Accept","text/html,application/xhtml+xml");
-                    c.setRequestProperty("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-                    int st=c.getResponseCode();
-                    if(st<200||st>=300)return "";
-                    byte[] raw;
-                    try(InputStream input=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                        byte[] buf=new byte[8192];int n;
-                        while((n=input.read(buf))>0){
-                            if(out.size()+n>1600000)return "";
-                            out.write(buf,0,n);
-                        }
-                        raw=out.toByteArray();
-                    }
-                    // 公告栏主机可能返回无 Content-Encoding 头的 gzip 内容，按魔数判断。
-                    if(raw.length>2&&(raw[0]&0xff)==0x1f&&(raw[1]&0xff)==0x8b){
-                        try(java.util.zip.GZIPInputStream gz=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(raw));
-                            ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                            byte[] buf=new byte[8192];int n;
-                            while((n=gz.read(buf))>0){
-                                if(out.size()+n>1600000)return "";
-                                out.write(buf,0,n);
-                            }
-                            return new String(out.toByteArray(),StandardCharsets.UTF_8);
-                        }
-                    }
-                    return new String(raw,StandardCharsets.UTF_8);
-                }finally{c.disconnect();}
-            }catch(Exception e){return "";}
+        /**
+         * 异步读取学校公告等公开网页；仅供主 WebView 调用，限制在公告栏 HTTPS 主机。
+         * 网络请求在后台线程池执行，结果通过 window.__nativeFetch(token) 回调，
+         * 绝不能在 JS 线程上同步等网络，否则弱网/超时会冻结整个界面并触发 ANR。
+         */
+        @JavascriptInterface public void fetchTextAsync(final String url, final String token){
+            if(token==null||token.length()>80)return;
+            final String target=url==null?"":url;
+            final String key=token;
+            fetchPool.execute(() -> {
+                String text=fetchBulletinBlocking(target);
+                fetchResults.put(key,text==null?"":text);
+                runOnUiThread(() -> {
+                    if(web!=null)web.evaluateJavascript("window.__nativeFetch&&window.__nativeFetch("+JSONObject.quote(key)+")",null);
+                });
+            });
+        }
+        @JavascriptInterface public String fetchTextResult(String token){
+            if(token==null)return "";
+            String text=fetchResults.remove(token);
+            return text==null?"":text;
         }
         @JavascriptInterface public boolean launch(String pkg){
             if(!apps.contains(pkg))return false;
@@ -478,7 +524,10 @@ public class MainActivity extends Activity {
             final String m=message==null?"":message;
             runOnUiThread(()->{
                 Toast.makeText(MainActivity.this,m,0).show();
-                if(eduStatus!=null)eduStatus.setText(m);
+                if(eduStatus!=null){
+                    eduStatus.setText(m);
+                    eduStatus.setTextColor(m!=null&&m.startsWith("成功")?0xff17624e:0xff66736c);
+                }
             });
         }
         @JavascriptInterface public void notifyTaskCompletion(){

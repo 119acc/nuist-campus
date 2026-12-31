@@ -43,45 +43,8 @@ import { activeTerm } from "./api-model";
 import { lifeApps, statuses } from "./adapters";
 import { CAMPUS_LINKS } from "./official";
 import { permission } from "./reminders";
-
-const PERIODS = [
-  { n: 1, start: "08:00", end: "08:45" },
-  { n: 2, start: "08:55", end: "09:40" },
-  { n: 3, start: "10:10", end: "10:55" },
-  { n: 4, start: "11:05", end: "11:50" },
-  { n: 5, start: "13:45", end: "14:30" },
-  { n: 6, start: "14:40", end: "15:25" },
-  { n: 7, start: "15:55", end: "16:40" },
-  { n: 8, start: "16:50", end: "17:35" },
-  { n: 9, start: "18:45", end: "19:30" },
-  { n: 10, start: "19:40", end: "20:25" },
-  { n: 11, start: "20:35", end: "21:20" },
-  { n: 12, start: "21:25", end: "22:00" },
-];
-
-function minutes(t) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ""));
-  return m ? +m[1] * 60 + +m[2] : NaN;
-}
-
-function gridSlot(c) {
-  const from = minutes(c.start);
-  const to = minutes(c.end);
-  let start = 0;
-  for (let i = 0; i < PERIODS.length; i++) {
-    if (minutes(PERIODS[i].start) <= from) start = i;
-  }
-  let end = PERIODS.findIndex((p) => minutes(p.end) >= to);
-  if (end < start) end = start;
-  if (end < 0) end = PERIODS.length - 1;
-  return { start: start + 1, span: end - start + 1 };
-}
-
-function courseTone(c) {
-  let h = 0;
-  for (const ch of c.name || "") h = (h * 31 + ch.charCodeAt(0)) % 997;
-  return h % 6;
-}
+import { PERIODS, GRID_ROWS, layoutWeek, shortRoom } from "./timetable";
+import { courseColorIndex } from "./colors";
 
 const linkIcons = {
   map: Map,
@@ -136,9 +99,13 @@ export function Empty({ icon: Icon, title, desc, children }) {
 export function CourseRow({ ctx, c }) {
   return (
     <button
-      className={
-        "courseRow " + (c.at <= ctx.now && ctx.now < c.until ? "live" : "")
-      }
+      className={[
+        "courseRow",
+        "c" + courseColorIndex(c),
+        c.at <= ctx.now && ctx.now < c.until ? "live" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onClick={() => ctx.open("event", c)}
     >
       <span className="lessonTime">
@@ -148,7 +115,11 @@ export function CourseRow({ ctx, c }) {
       <span className="grow">
         <b>{c.name}</b>
         <small>
-          {[c.room, c.teacher, c.date || c.weeks + "周"]
+          {[
+            shortRoom(c.room),
+            c.teacher,
+            c.date ? md(c.date) : c.weeks + "周",
+          ]
             .filter(Boolean)
             .join(" · ")}
         </small>
@@ -462,9 +433,34 @@ export function Schedule({ ctx }) {
   const w = week(selected, termStart);
   const maxW = data.term ? 20 : activeTerm(selected, data.calendar)?.weeks || 20;
   const weekEvents = all.filter((c) => monday(c.on) === mondayKey);
+  const laidOut = layoutWeek(weekEvents, (c) => day(c.on));
   const dayEvents = all.filter((c) => c.on === selected);
   const todayIndex =
     today >= mondayKey && today <= add(mondayKey, 6) ? day(today) - 1 : -1;
+
+  function addAtCell(e) {
+    if (e.target.closest?.(".ttCourse")) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const col = Math.max(
+      0,
+      Math.min(6, Math.floor(((e.clientX - rect.left) / rect.width) * 7)),
+    );
+    const row = Math.max(
+      0,
+      Math.min(
+        GRID_ROWS - 1,
+        Math.floor(((e.clientY - rect.top) / rect.height) * GRID_ROWS),
+      ),
+    );
+    const period = PERIODS[row];
+    open("course", {
+      day: col + 1,
+      term: termStart,
+      start: period.start,
+      end: period.end,
+    });
+  }
 
   return (
     <>
@@ -495,7 +491,7 @@ export function Schedule({ ctx }) {
             onClick={() => select(add(selected, -7))}
             aria-label="上一周"
           >
-            <ChevronLeft size={18} />
+            <ChevronLeft size={17} />
           </button>
           <button className="ttWeek" onClick={() => open("term")}>
             <span>{w > 0 && w <= maxW ? "第 " + w + " 周" : "教学周外"}</span>
@@ -514,7 +510,7 @@ export function Schedule({ ctx }) {
               onClick={() => select(add(selected, 7))}
               aria-label="下一周"
             >
-              <ChevronRight size={18} />
+              <ChevronRight size={17} />
             </button>
           </div>
         </div>
@@ -533,10 +529,10 @@ export function Schedule({ ctx }) {
                   .filter(Boolean)
                   .join(" ")}
                 onClick={() => select(date)}
+                aria-label={md(date) + " 周" + s}
               >
                 <small>{s}</small>
                 <b>{+date.slice(-2)}</b>
-                {all.some((c) => c.on === date) && <i />}
               </button>
             );
           })}
@@ -553,45 +549,66 @@ export function Schedule({ ctx }) {
             </button>
           </div>
         ) : (
-          <div className="ttBody">
-            <div className="ttAxis" aria-hidden="true">
-              {PERIODS.map((p) => (
-                <span key={p.n}>
-                  <b>{p.n}</b>
-                  <small>{p.start}</small>
-                </span>
-              ))}
-            </div>
-            <div className="ttGrid">
-              {todayIndex >= 0 && (
-                <i
-                  className="ttTodayCol"
-                  style={{
-                    left: `${(todayIndex / 7) * 100}%`,
-                    width: `${100 / 7}%`,
-                  }}
-                />
-              )}
-              {weekEvents.map((c) => {
-                const pos = gridSlot(c);
-                return (
-                  <button
-                    key={c.id + c.on}
-                    className={"ttCourse t" + courseTone(c)}
+          <>
+            <div className="ttBody">
+              <div className="ttAxis" aria-hidden="true">
+                {PERIODS.map((p) => (
+                  <span key={p.n}>
+                    <b>{p.n}</b>
+                    <small>{p.start}</small>
+                  </span>
+                ))}
+              </div>
+              <div className="ttGrid" onClick={addAtCell}>
+                {todayIndex >= 0 && (
+                  <i
+                    className="ttTodayCol"
                     style={{
-                      gridColumn: `${day(c.on)}`,
-                      gridRow: `${pos.start} / span ${pos.span}`,
+                      left: `${(todayIndex / 7) * 100}%`,
+                      width: `${100 / 7}%`,
                     }}
-                    title={`${c.name} ${c.start}-${c.end} ${c.room || ""}`}
-                    onClick={() => open("event", c)}
-                  >
-                    <b>{c.name}</b>
-                    {c.room && <small>{c.room}</small>}
-                  </button>
-                );
-              })}
+                  />
+                )}
+                {laidOut.map((b) => {
+                  const color = courseColorIndex(b);
+                  const span = b.pos.span;
+                  const room = shortRoom(b.room);
+                  return (
+                    <div
+                      key={b.id + b.on}
+                      className="ttSlot"
+                      style={{
+                        gridColumn: day(b.on),
+                        gridRow: `${b.pos.start} / span ${span}`,
+                      }}
+                    >
+                      <button
+                        className={"ttCourse c" + color}
+                        data-span={span}
+                        style={
+                          b.lanes > 1
+                            ? {
+                                left: `${(b.lane / b.lanes) * 100}%`,
+                                width: `${100 / b.lanes}%`,
+                              }
+                            : undefined
+                        }
+                        title={`${b.name} ${b.start}-${b.end}${room ? " " + room : ""}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          open("event", b);
+                        }}
+                      >
+                        <span className="ttCourseName">{b.name}</span>
+                        {room && <span className="ttCourseRoom">{room}</span>}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+            <p className="ttHint">点课程看详情，点空白格可直接添加课程</p>
+          </>
         )}
       </div>
 

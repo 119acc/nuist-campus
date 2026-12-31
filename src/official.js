@@ -167,9 +167,48 @@ function nativeBridge() {
   return typeof window !== "undefined" ? window.Connect : null;
 }
 
+const pendingFetches = new Map();
+let fetchSeq = 0;
+if (typeof window !== "undefined") {
+  // 原生壳把公告页加载放到后台线程，完成后再回调这里，避免阻塞界面。
+  window.__nativeFetch = (token) => {
+    const job = pendingFetches.get(token);
+    if (!job) return;
+    pendingFetches.delete(token);
+    clearTimeout(job.timer);
+    let text = "";
+    try {
+      text = window.Connect?.fetchTextResult?.(token) || "";
+    } catch {
+      text = "";
+    }
+    if (text) job.resolve(text);
+    else job.reject(Error("官网暂无响应"));
+  };
+}
+
 async function fetchHtml(url) {
   const bridge = nativeBridge();
+  if (bridge?.fetchTextAsync) {
+    const text = await new Promise((resolve, reject) => {
+      const token = "f" + ++fetchSeq + "_" + Date.now();
+      const timer = setTimeout(() => {
+        if (pendingFetches.delete(token)) reject(Error("官网响应超时"));
+      }, 18000);
+      pendingFetches.set(token, { resolve, reject, timer });
+      try {
+        bridge.fetchTextAsync(url, token);
+      } catch {
+        pendingFetches.delete(token);
+        clearTimeout(timer);
+        reject(Error("官网请求失败"));
+      }
+    });
+    if (!text) throw Error("官网暂无响应");
+    return text;
+  }
   if (bridge?.fetchText) {
+    // 兼容尚未升级的旧壳：该调用为同步方式。
     const text = bridge.fetchText(url);
     if (!text) throw Error("官网暂无响应");
     return text;

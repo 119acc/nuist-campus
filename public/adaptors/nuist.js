@@ -215,26 +215,19 @@ async function fetchSemesterConfig(xnxqdm) {
 
 async function runImportFlow() {
     try {
-        const confirmed = await window.shiguangBridgePromise.showAlert(
-            "南京信息工程大学课表导入",
-            "请先在当前教务页面完成登录，再开始导入。",
-            "开始导入"
-        );
-        if (!confirmed) return;
-
         const semester = await selectSemester();
         if (!semester) {
             window.shiguangBridge.showToast("导入已取消。");
             return;
         }
-        window.shiguangBridge.showToast(`已选择学期：${semester.name}`);
+        window.shiguangBridge.showToast(`正在读取 ${semester.name} 课表…`);
         const result = await fetchCourses(semester.code);
         let semesterConfig = { semesterStartDate: null, semesterTotalWeeks: 20 };
         try {
             semesterConfig = await fetchSemesterConfig(semester.code);
         } catch (error) {
             console.warn("获取学期配置失败，将使用默认配置", error);
-            window.shiguangBridge.showToast("开学日期获取失败，已使用默认配置继续导入。");
+            window.shiguangBridge.showToast("开学日期获取失败，已按 20 周继续导入。");
         }
         let timeSlots = DEFAULT_TIME_SLOTS;
         try {
@@ -242,17 +235,20 @@ async function runImportFlow() {
             if (fetchedTimeSlots.length > 0) timeSlots = fetchedTimeSlots;
         } catch (error) {
             console.warn("NUIST time slot request failed, using defaults", error);
-            window.shiguangBridge.showToast("作息时间获取失败，已使用默认时间继续导入。");
+            window.shiguangBridge.showToast("作息时间获取失败，已使用默认作息继续导入。");
         }
-        await window.shiguangBridgePromise.saveCourseConfig(JSON.stringify({
+        const configSaved = await window.shiguangBridgePromise.saveCourseConfig(JSON.stringify({
             ...semesterConfig,
             defaultClassDuration: 45,
             defaultBreakDuration: 10,
             firstDayOfWeek: 1
         }));
-        await window.shiguangBridgePromise.saveImportedCourses(JSON.stringify(result.courses));
-        await window.shiguangBridgePromise.savePresetTimeSlots(JSON.stringify(timeSlots));
-        window.shiguangBridge.showToast(`成功导入 ${result.courses.length} 条课程记录（${result.xnxqdm}）。`);
+        if (configSaved === false) throw new Error("学期配置保存失败，请重试。");
+        const coursesSaved = await window.shiguangBridgePromise.saveImportedCourses(JSON.stringify(result.courses));
+        if (coursesSaved === false) throw new Error("课表保存失败，请确认在课表页后重试。");
+        const slotsSaved = await window.shiguangBridgePromise.savePresetTimeSlots(JSON.stringify(timeSlots));
+        if (slotsSaved === false) throw new Error("作息时间保存失败，请重试。");
+        window.shiguangBridge.showToast(`成功读取 ${result.courses.length} 条排课（${semester.name}）`);
         window.shiguangBridge.notifyTaskCompletion();
     } catch (error) {
         window.shiguangBridge.showToast(`导入失败：${getErrorMessage(error)}`);

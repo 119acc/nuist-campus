@@ -29,6 +29,7 @@ import { reminders, permission, syncNative, alertNow } from "./reminders";
 import { lifeApps, launch } from "./adapters";
 import { CAMPUS_LINKS, fetchNotices } from "./official";
 import { CourseForm, Importer, Term, ParcelForm, TaskForm } from "./forms";
+import { courseColorIndex } from "./colors";
 import { Home, Schedule, Profile, Recent, Head, ParcelsPanel } from "./pages";
 import Campus from "./CampusPage.jsx";
 import "./style.css";
@@ -71,10 +72,11 @@ function Panel({ ctx, kind, x }) {
           {data.courses.map((c) => (
             <button
               key={c.id}
-              className="line"
+              className="line manageCourseRow"
               onClick={() => open("event", c)}
             >
-              <span>
+              <i className={"courseDot c" + courseColorIndex(c)} />
+              <span className="grow">
                 {c.name}
                 <small>
                   {c.date ||
@@ -94,7 +96,10 @@ function Panel({ ctx, kind, x }) {
     case "event":
       return (
         <>
-          <h2>{x.name}</h2>
+          <h2 className="eventTitle">
+            <i className={"courseDot c" + courseColorIndex(x)} />
+            {x.name}
+          </h2>
           <p>
             {x.on || x.date || "周" + " 一二三四五六日"[x.day]}　{x.start}–
             {x.end}

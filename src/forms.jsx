@@ -8,6 +8,11 @@ import {
   ClipboardPaste,
   Check,
   ChevronRight,
+  Sparkles,
+  Loader2,
+  FileSpreadsheet,
+  RotateCcw,
+  GraduationCap,
 } from "lucide-react";
 import {
   id,
@@ -29,6 +34,16 @@ import { readCourses } from "./imports";
 import { parseEduCourses, hasEduBridge } from "./edu";
 import { statuses, parseNotice } from "./adapters";
 import { permission } from "./reminders";
+import {
+  COURSE_PALETTE_SIZE,
+  COURSE_COLOR_NAMES,
+  autoColorIndex,
+  assignCourseColors,
+  courseColorIndex,
+  isValidColor,
+  recolorCourse,
+} from "./colors";
+import { shortRoom } from "./timetable";
 function record(entries) {
   const result = Object.create(null);
   for (const [name, value] of entries) result[name] = value;
@@ -88,8 +103,10 @@ function Times({ c }) {
 }
 export function CourseForm({ ctx, c = {}, move = false }) {
   let { data, finish, term, selected } = ctx;
+  let [color, setColor] = useState(isValidColor(c.color) ? c.color : -1);
   let single = move || !!c.date;
   let current = week(selected, term);
+  const autoPreview = autoColorIndex(c.name || "课程");
   return (
     <Form
       label={move ? "确认调课" : "保存课程"}
@@ -109,10 +126,14 @@ export function CourseForm({ ctx, c = {}, move = false }) {
           term: c.term || term,
           day: Number(v.day) || day(v.date),
         };
-        finish(
-          { courses: [...data.courses.filter((x) => x.id !== item.id), item] },
-          "课程已保存",
-        );
+        delete item.color;
+        const picked = Number(v.color);
+        if (isValidColor(picked)) item.color = picked;
+        let courses = [...data.courses.filter((x) => x.id !== item.id), item];
+        if (isValidColor(item.color))
+          courses = recolorCourse(courses, item.name, item.color);
+        else courses = assignCourseColors(courses);
+        finish({ courses }, "课程已保存");
       }}
     >
       {move ? (
@@ -167,6 +188,47 @@ export function CourseForm({ ctx, c = {}, move = false }) {
       <Times c={c} />
       <Field label="教室" name="room" defaultValue={c.room} />
       {!move && <Field label="教师" name="teacher" defaultValue={c.teacher} />}
+      {!move && (
+        <div className="field">
+          <div className="colorHead">
+            <span>课程颜色</span>
+            <button
+              type="button"
+              className={"colorAutoBtn" + (color < 0 ? " active" : "")}
+              onClick={() => setColor(-1)}
+              aria-pressed={color < 0}
+            >
+              <Sparkles size={13} />
+              自动配色
+              {color < 0 ? <Check size={13} /> : null}
+            </button>
+          </div>
+          <div className="colorGrid" role="group" aria-label="课程颜色">
+            {Array.from({ length: COURSE_PALETTE_SIZE }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                className={
+                  "colorSwatch c" + i + (color === i ? " active" : "")
+                }
+                onClick={() => setColor(i)}
+                title={COURSE_COLOR_NAMES[i]}
+                aria-label={COURSE_COLOR_NAMES[i]}
+                aria-pressed={color === i}
+              />
+            ))}
+          </div>
+          <input type="hidden" name="color" value={color} />
+          <small className="colorNote">
+            {color < 0
+              ? "同一门课共用一种颜色，改名后会重新匹配"
+              : "已选择 " + COURSE_COLOR_NAMES[color] + " · 同名课程一起生效"}
+            {color < 0 && c.name
+              ? "，当前使用「" + COURSE_COLOR_NAMES[autoPreview] + "」"
+              : ""}
+          </small>
+        </div>
+      )}
     </Form>
   );
 }
@@ -208,12 +270,26 @@ export function Term({ ctx }) {
     </Form>
   );
 }
+function groupPreviewCourses(items) {
+  const map = new Map();
+  for (const c of items || []) {
+    const name = String(c?.name || "未命名课程").trim() || "未命名课程";
+    if (!map.has(name)) {
+      map.set(name, { name, color: courseColorIndex(c), items: [] });
+    }
+    map.get(name).items.push(c);
+  }
+  return [...map.values()];
+}
+
 export function Importer({ ctx }) {
-  let [list, set] = useState([]),
+  let [preview, setPreview] = useState(null),
     [message, msg] = useState(""),
-    [busy, toggle] = useState(false);
+    [busy, toggle] = useState(false),
+    [replacing, setReplacing] = useState(false);
   const eduReady = hasEduBridge();
   let poll = useRef(null);
+  const msgRef = useRef(null);
   const live = useRef({ courses: ctx.data.courses, term: ctx.term });
   live.current = { courses: ctx.data.courses, term: ctx.term };
 
@@ -221,34 +297,63 @@ export function Importer({ ctx }) {
     if (poll.current) clearInterval(poll.current);
     poll.current = null;
   }
+
+  function buildPreview(parsed, startDate) {
+    const existing = live.current.courses;
+    const colored = assignCourseColors(parsed);
+    const added = mergeCourses(existing, colored);
+    const addedIds = new Set(added.map((c) => c.id));
+    const merged = assignCourseColors([...existing, ...added]);
+    const addedItems = merged.filter((c) => addedIds.has(c.id));
+    const replace = assignCourseColors(colored);
+    const previewItems = addedItems.length ? addedItems : replace;
+    const names = new Set(colored.map((c) => String(c.name || "").trim()));
+    return {
+      termStart: startDate,
+      addedCount: added.length,
+      duplicates: colored.length - added.length,
+      addedItems,
+      merged,
+      replace,
+      groups: groupPreviewCourses(previewItems),
+      summary: {
+        sessions: colored.length,
+        courses: names.size,
+        colors: new Set(previewItems.map((c) => courseColorIndex(c))).size,
+      },
+    };
+  }
+
   function applyEduResult(raw) {
     stopPoll();
     toggle(false);
     try {
       const payload = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (!payload || payload.error) throw Error(payload?.error || "教务返回为空");
-      const startDate = monday(payload.termStart || live.current.term || dateKey(new Date()));
+      const startDate = monday(
+        payload.termStart || live.current.term || dateKey(new Date()),
+      );
       const parsed = parseEduCourses(payload.courses, payload.slots, startDate);
       if (!parsed.length) {
+        setPreview(null);
         msg("未识别到课程，请确认已登录且该学期课表已发布。");
         return;
       }
-      const added = mergeCourses(live.current.courses, parsed);
-      set(added);
-      msg(
-        (added.length
-          ? "待导入 " + added.length + " 条 · 已排除重复课次"
-          : "这些课程已存在") + " · 第 1 周从 " + startDate + " 开始",
-      );
+      setPreview(buildPreview(parsed, startDate));
+      setReplacing(false);
+      msg("");
     } catch (e) {
+      setPreview(null);
       msg("教务数据解析失败 · " + e.message);
     }
   }
+
   useEffect(() => {
     window.__onEduResult = (raw) => applyEduResult(raw);
     window.__onEduError = (err) => {
       stopPoll();
       toggle(false);
+      setPreview(null);
       msg(String(err || "教务导入未完成"));
     };
     return () => {
@@ -257,12 +362,25 @@ export function Importer({ ctx }) {
       if (window.__onEduError) window.__onEduError = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!preview) return;
+    const sheet = document.querySelector(".sheet");
+    if (sheet) sheet.scrollTop = 0;
+  }, [preview]);
+
+  useEffect(() => {
+    if (!message || preview) return;
+    msgRef.current?.scrollIntoView({ block: "nearest" });
+  }, [message, preview]);
+
   function startEdu() {
-    if (!eduReady) return;
+    if (!eduReady || busy) return;
     stopPoll();
     toggle(true);
-    set([]);
-    msg("已打开教务窗口：请登录并在页面内打开课表，再点底部「一键导入」");
+    setPreview(null);
+    setReplacing(false);
+    msg("已打开教务窗口：请登录并在页面内打开「我的课表」，再点底部「一键导入」");
     try {
       window.Connect.eduStart();
     } catch (e) {
@@ -271,7 +389,8 @@ export function Importer({ ctx }) {
       return;
     }
     poll.current = setInterval(() => {
-      let raw = "", err = "";
+      let raw = "",
+        err = "";
       try {
         raw = window.Connect.eduResult?.() || "";
         err = window.Connect.eduError?.() || "";
@@ -287,111 +406,287 @@ export function Importer({ ctx }) {
       if (raw) applyEduResult(raw);
     }, 1500);
   }
+
+  function cancelEdu() {
+    stopPoll();
+    toggle(false);
+    window.Connect.eduClose?.();
+    msg("已取消本次教务导入");
+  }
+
   async function read(e) {
     let file = e.target.files[0];
     if (!file) return;
     e.target.value = "";
+    if (busy) return;
     toggle(true);
-    set([]);
-    msg("正在解析课表…");
+    setPreview(null);
+    msg("正在解析 " + file.name + "…");
     try {
-      let parsed = await readCourses(file, ctx.term);
+      let parsed = await readCourses(file, live.current.term);
       if (parsed.length > 1200 || !parsed.length)
         throw Error("请提供 1 到 1200 条课程");
-      let added = mergeCourses(ctx.data.courses, parsed);
-      set(added);
-      msg(
-        added.length
-          ? "待导入 " + added.length + " 条 · 已排除重复课次"
-          : "这些课程已存在",
-      );
+      setPreview(buildPreview(parsed, ctx.term));
+      setReplacing(false);
+      msg("");
     } catch (e) {
       msg("未导入 · " + e.message);
     } finally {
       toggle(false);
     }
   }
+
+  function confirmMerge() {
+    if (!preview) return;
+    ctx.finish(
+      { courses: preview.merged },
+      "已合并导入 " + preview.addedCount + " 条新排课，自动完成配色",
+    );
+  }
+
+  function doReplace() {
+    if (!preview) return;
+    ctx.finish(
+      { courses: preview.replace },
+      "已替换为 " + preview.replace.length + " 条排课，自动完成配色",
+    );
+  }
+
+  const existingCount = ctx.data.courses.length;
+  const previewItemsCount = preview?.groups.reduce(
+    (sum, g) => sum + g.items.length,
+    0,
+  );
+
   return (
     <>
-      <a className="line" href={campus.portal} target="_blank" rel="noreferrer">
-        <ExternalLink />
-        南信大教务系统
-        <ChevronRight />
-      </a>
-      <p>
-        登录教务系统后导出个人课表。Excel 请按模板整理，第一行保留表头，时间填
-        08:00，周次如 1-16单。日历文件按实际日期读取。
-      </p>
-      <button className="line" onClick={() => ctx.open("term")}>
-        <CalendarDays />
-        第一周从 {ctx.term} 开始
-        <ChevronRight />
-      </button>
-      <a className="line" href="/courses.xlsx" download="信大校园课表.xlsx">
-        <Download />
-        下载 Excel 模板
-      </a>
-      {eduReady && (
-        <button className="primary" onClick={startEdu} disabled={busy}>
-          <FileUp />
-          教务系统一键导入
-        </button>
-      )}
-      <label className="soft">
-        <FileUp />
-        选择 Excel 或 ICS
-        <input
-          hidden
-          type="file"
-          accept=".xlsx,.ics"
-          disabled={busy}
-          onChange={read}
-        />
-      </label>
-      {message && <p role="status">{message}</p>}
-      {busy && eduReady && (
-        <button
-          className="soft"
-          onClick={() => {
-            stopPoll();
-            toggle(false);
-            window.Connect.eduClose?.();
-            msg("已取消教务导入");
-          }}
-        >
-          取消教务导入
-        </button>
-      )}
-      {list.length > 0 && (
+      <div className="importLead">
+        <span className="importBadge">
+          <Sparkles size={13} />
+          自动识别 · 自动配色 · 可预览
+        </span>
+        <h2>把课表带进来</h2>
+        <p>教务课表一键读取，也支持 Excel / ICS。导入前先看预览，再决定合并或替换。</p>
+      </div>
+
+      {!preview && (
         <>
-          <div className="preview">
-            {list.map((c) => (
-              <div className="item" key={c.id}>
-                <b>{c.name}</b>
-                <small>
-                  {c.date ||
-                    "周" + " 一二三四五六日"[c.day] + " · " + c.weeks + "周"}
-                  　{c.start}–{c.end}　{c.room} {c.teacher}
-                </small>
+          {eduReady ? (
+            <div className={"importHero" + (busy ? " busy" : "")}>
+              <div className="importHeroTop">
+                <span className="tile school">
+                  <GraduationCap size={21} />
+                </span>
+                <span className="grow">
+                  <b>南信大教务一键导入</b>
+                  <small>金智教务 · 自动读取学期、作息与课表</small>
+                </span>
+                <span className="tag hot">推荐</span>
               </div>
-            ))}
+              <ol className="importSteps">
+                <li>
+                  <i>1</i>
+                  <span>打开教务窗口并登录</span>
+                </li>
+                <li>
+                  <i>2</i>
+                  <span>在教务页打开「我的课表」</span>
+                </li>
+                <li>
+                  <i>3</i>
+                  <span>点底部「一键导入当前课表」</span>
+                </li>
+              </ol>
+              {busy ? (
+                <>
+                  <div className="importRunning" role="status">
+                    <Loader2 className="spin" size={17} />
+                    <span>等待教务窗口返回课表…</span>
+                  </div>
+                  <button className="soft" onClick={cancelEdu}>
+                    取消导入
+                  </button>
+                </>
+              ) : (
+                <button className="primary" onClick={startEdu}>
+                  <FileUp size={17} />
+                  打开教务 · 一键导入
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="card importNote">
+              在安卓 App 内可直接打开教务窗口一键导入；当前浏览器请先用下方文件导入。
+            </div>
+          )}
+
+          <div className="importMethods">
+            <label className={"methodCard" + (busy ? " disabled" : "")}>
+              <span className="tile map">
+                <FileSpreadsheet size={20} />
+              </span>
+              <span className="grow">
+                <b>从文件导入</b>
+                <small>Excel (.xlsx) 或系统日历 (.ics)</small>
+              </span>
+              <span className="softBtn">选择文件</span>
+              <input
+                hidden
+                type="file"
+                accept=".xlsx,.ics"
+                disabled={busy}
+                onChange={read}
+              />
+            </label>
+            <a
+              className="line importTemplate"
+              href="/courses.xlsx"
+              download="信大校园课表.xlsx"
+            >
+              <Download size={17} />
+              <span className="grow">
+                下载 Excel 模板
+                <small>第一行保留表头，时间填 08:00，周次如 1-16单</small>
+              </span>
+              <ChevronRight size={16} />
+            </a>
+            <button
+              className="soft"
+              onClick={() => ctx.open("course")}
+              disabled={busy}
+            >
+              手动添加课程
+            </button>
           </div>
-          <button
-            className="primary"
-            onClick={() =>
-              ctx.finish(
-                { courses: [...ctx.data.courses, ...list] },
-                "已导入 " + list.length + " 条课程",
-              )
-            }
-          >
-            确认导入
+
+          <button className="line" onClick={() => ctx.open("term")}>
+            <CalendarDays size={19} />
+            <span className="grow">
+              第一周从 {ctx.term} 开始
+              <small>影响周次展开与手动加课</small>
+            </span>
+            <ChevronRight />
           </button>
+
+          {message && (
+            <p ref={msgRef} role="status" className="importMsg">
+              {message}
+            </p>
+          )}
         </>
       )}
-      <button className="soft" onClick={() => ctx.open("course")}>
-        手动添加课程
-      </button>
+
+      {preview && (
+        <div className="card importPreview">
+          <div className="previewTop">
+            <span className="tile school">
+              <Check size={20} />
+            </span>
+            <span className="grow">
+              <b>识别到 {preview.summary.sessions} 条排课</b>
+              <small>
+                {preview.summary.courses} 门课程 · {preview.summary.colors} 种配色
+                · 第 1 周从 {preview.termStart}
+              </small>
+            </span>
+          </div>
+          <div className="previewStats">
+            <span>
+              <b>{preview.addedCount}</b>新增排课
+            </span>
+            <span>
+              <b>{preview.duplicates}</b>已存在
+            </span>
+            <span>
+              <b>{preview.summary.courses}</b>门课程
+            </span>
+          </div>
+
+          <div className="previewHead">
+            <b>{preview.addedCount ? "将新增的课程" : "这些课程已存在"}</b>
+            <small>同一门课共用一色，可稍后在课程里手动调整</small>
+          </div>
+          <div className="previewList">
+            {preview.groups.map((g) => (
+              <div className="previewGroup" key={g.name}>
+                <div className="previewCourse">
+                  <i className={"previewDot c" + g.color} />
+                  <b>{g.name}</b>
+                  <small>{g.items.length} 条</small>
+                </div>
+                <ul>
+                  {g.items.slice(0, 4).map((c) => (
+                    <li key={c.id}>
+                      <span>
+                        {c.date || "周" + "一二三四五六日"[c.day] + " " + c.weeks + "周"}
+                      </span>
+                      <span>
+                        {c.start}–{c.end}
+                      </span>
+                      <span>{shortRoom(c.room) || "地点待定"}</span>
+                    </li>
+                  ))}
+                </ul>
+                {g.items.length > 4 && (
+                  <small className="previewMore">
+                    还有 {g.items.length - 4} 条排课未展示…
+                  </small>
+                )}
+              </div>
+            ))}
+            {preview.groups.length === 0 && previewItemsCount === 0 && (
+              <p className="importMsg">没有可预览的排课</p>
+            )}
+          </div>
+
+          {preview.addedCount > 0 && (
+            <button className="primary" onClick={confirmMerge}>
+              <Check size={17} />
+              合并导入 · 新增 {preview.addedCount} 条
+            </button>
+          )}
+          {replacing ? (
+            <div className="importConfirm">
+              <p>
+                将清空现有 {existingCount} 条课程及手动调课/停课记录，替换为这份课表。
+              </p>
+              <div className="row">
+                <button
+                  className="soft grow"
+                  onClick={() => setReplacing(false)}
+                >
+                  取消
+                </button>
+                <button className="primary grow" onClick={doReplace}>
+                  确认替换
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="soft"
+              onClick={() =>
+                existingCount ? setReplacing(true) : doReplace()
+              }
+            >
+              <RotateCcw size={16} />
+              {existingCount
+                ? "替换现有课表（" + preview.replace.length + " 条）"
+                : "使用这份课表（" + preview.replace.length + " 条）"}
+            </button>
+          )}
+          <button
+            className="linkBtn"
+            onClick={() => {
+              setPreview(null);
+              setReplacing(false);
+              msg("");
+            }}
+          >
+            重新选择导入方式
+          </button>
+        </div>
+      )}
     </>
   );
 }

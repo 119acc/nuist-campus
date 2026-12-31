@@ -42,7 +42,7 @@ test("周次表达式：连续/单双/混合单双均无损", () => {
   }
 });
 
-async function runAdapter(overrides = {}, selectIndex = 0) {
+async function runAdapter(overrides = {}, selectIndex = 0, bridge = {}) {
   const code = readFileSync(new URL("../public/adaptors/nuist.js", import.meta.url), "utf8");
   let savedCourses = null, savedSlots = null, savedConfig = null, done = false;
   const toasts = [];
@@ -86,6 +86,7 @@ async function runAdapter(overrides = {}, selectIndex = 0) {
       savePresetTimeSlots: async (j) => { savedSlots = JSON.parse(j); return true; },
       saveComboSchedule: async () => false,
       saveImportedCourses: async (j) => { savedCourses = JSON.parse(j); return true; },
+      ...bridge,
     },
   };
   const context = vm.createContext({
@@ -127,4 +128,10 @@ test("拾光原版脚本容错：未发布课表与 403 均弹 Toast 提示而�
   });
   assert.equal(forbidden.savedCourses, null);
   assert.ok(forbidden.toasts.some((t) => t.includes("403")));
+
+  const saveFailed = await runAdapter({}, 0, {
+    saveImportedCourses: async () => false,
+  });
+  assert.equal(saveFailed.done, false);
+  assert.ok(saveFailed.toasts.some((t) => t.includes("导入失败") && t.includes("保存失败")));
 });

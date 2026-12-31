@@ -52,36 +52,53 @@ export function table(rows, term) {
     }
   });
 }
+async function readIcsFile(file) {
+  const source = await file.text();
+  return new Promise((ok, fail) => {
+    let worker = new Worker(
+      new URL("./calendar.worker.js", import.meta.url),
+      { type: "module" },
+    );
+    let timer = setTimeout(() => {
+      worker.terminate();
+      fail(Error("日历解析超时，请精简重复日程"));
+    }, 9000);
+    function end() {
+      clearTimeout(timer);
+      worker.terminate();
+    }
+    worker.onmessage = (e) => {
+      end();
+      if (e.data.error) fail(Error(e.data.error));
+      else ok(e.data.items);
+    };
+    worker.onerror = () => {
+      end();
+      fail(Error("无法解析此日历文件"));
+    };
+    worker.postMessage(source);
+  });
+}
+
 export async function readCourses(file, term) {
   if (file.size > 2 * 1024 * 1024) throw Error("文件需在 2 MB 以内");
-  if (/\.ics$/i.test(file.name)) {
-    const source = await file.text();
-    return new Promise((ok, fail) => {
-      let worker = new Worker(
-        new URL("./calendar.worker.js", import.meta.url),
-        { type: "module" },
-      );
-      let timer = setTimeout(() => {
-        worker.terminate();
-        fail(Error("日历解析超时，请精简重复日程"));
-      }, 9000);
-      function end() {
-        clearTimeout(timer);
-        worker.terminate();
-      }
-      worker.onmessage = (e) => {
-        end();
-        if (e.data.error) fail(Error(e.data.error));
-        else ok(e.data.items);
-      };
-      worker.onerror = () => {
-        end();
-        fail(Error("无法解析此日历文件"));
-      };
-      worker.postMessage(source);
-    });
+  const name = String(file.name || "");
+  const mime = String(file.type || "");
+  let kind = "";
+  let head = "";
+  if (/\.ics$/i.test(name) || /calendar/i.test(mime)) kind = "ics";
+  else if (/\.xlsx$/i.test(name) || /spreadsheetml/i.test(mime)) kind = "xlsx";
+  if (!kind) {
+    // 安卓文件选择器返回的 content:// 文件可能没有扩展名，按内容特征判断。
+    head = await file
+      .slice(0, 512)
+      .text()
+      .catch(() => "");
+    if (/BEGIN:VCALENDAR/i.test(head)) kind = "ics";
+    else if (head.startsWith("PK")) kind = "xlsx";
   }
-  if (!/\.xlsx$/i.test(file.name)) throw Error("请将 Excel 另存为 .xlsx 格式");
+  if (kind === "ics") return readIcsFile(file);
+  if (kind !== "xlsx") throw Error("请选择 .xlsx 或 .ics 文件");
   const [{ default: read }, { unzipSync }] = await Promise.all([
     import("read-excel-file"),
     import("fflate"),
