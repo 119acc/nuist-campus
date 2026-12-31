@@ -479,6 +479,20 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 Uri x=req.getUrl();String scheme=x.getScheme()==null?"":x.getScheme().toLowerCase(Locale.ROOT);
                 if(scheme.equals("http")||scheme.equals("https")){
+                    String host=x.getHost()==null?"":x.getHost().toLowerCase(Locale.ROOT);
+                    // 腾讯企业邮箱 SSO 回调初始常为 http://m.exmail.qq.com/...，能拦截时直接本地升级为 HTTPS，避免票据参数走明文网络
+                    if(scheme.equals("http")&&(host.equals("exmail.qq.com")||host.endsWith(".exmail.qq.com"))){
+                        StringBuilder su=new StringBuilder("https://").append(host);
+                        int port=x.getPort();
+                        if(port!=-1&&port!=80)su.append(':').append(port);
+                        String path=x.getEncodedPath();
+                        su.append(path==null||path.isEmpty()?"/":path);
+                        if(x.getEncodedQuery()!=null)su.append('?').append(x.getEncodedQuery());
+                        if(x.getEncodedFragment()!=null)su.append('#').append(x.getEncodedFragment());
+                        siteCurrentUrl=su.toString();
+                        v.loadUrl(su.toString());
+                        return true;
+                    }
                     if(isDownloadUrl(x)){doDownload(x.toString(),null,null,null);return true;}
                     siteCurrentUrl=x.toString();return false;
                 }

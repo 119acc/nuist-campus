@@ -81,4 +81,11 @@ test("内嵌浏览器校园邮箱与统一认证兼容配置不回退", () => {
   assert.ok(javaSrc.includes('baseUa.replace("Version/4.0 ","")'), "内嵌浏览器 UA 未去除老旧浏览器标识");
   assert.ok(javaSrc.includes("MIXED_CONTENT_ALWAYS_ALLOW"), "内嵌浏览器未允许兼容邮箱 HTTP 回跳所需混合内容");
   assert.ok(javaSrc.includes("ws.setSupportMultipleWindows(false)"), "内嵌浏览器应保持单窗口接管新窗口");
+  const netXml = readFileSync(
+    new URL("../android/src/main/res/xml/network.xml", import.meta.url),
+    "utf8",
+  );
+  assert.ok(netXml.includes('<base-config cleartextTrafficPermitted="false"/>'), "必须保持全局禁止 HTTP 明文");
+  assert.ok(netXml.includes("exmail.qq.com"), "必须为腾讯企业邮箱 SSO 回跳放行 exmail.qq.com 初始跳转");
+  assert.ok(javaSrc.includes('host.endsWith(".exmail.qq.com")'), "内嵌浏览器应将 exmail HTTP 导航本地升级为 HTTPS");
 });

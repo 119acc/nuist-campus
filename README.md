@@ -2,7 +2,7 @@
 
 面向南京信息工程大学学生的非官方校园信息与生活工具。项目基于 [`ethanliaa/nuist-connect`](https://github.com/ethanliaa/nuist-connect)（MIT）另起的新项目，原参考仓库保留不改动；页面骨架、信息架构、视觉体系与核心逻辑均已独立重构。
 
-**当前版本：v1.4.2（versionCode 10，2026-12-31）**
+**当前版本：v1.4.3（versionCode 11，2026-12-31）**
 
 ![信大校园首页](docs/preview.png)
 
@@ -175,7 +175,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROI
 .\android\build.ps1
 ```
 
-产物：`android/NUIST-Campus.apk`（v1.4.2 / versionCode 10）。
+产物：`android/NUIST-Campus.apk`（v1.4.3 / versionCode 11）。
 
 - `android/release.properties` 与 `android/keystore/release.jks` 存在时自动使用发布密钥签名（脚本内置 `apksigner verify` 校验）；这些文件只保存在本机并已加入 `.gitignore`，请自行备份。
 - 未配置发布密钥时退回 debug 签名，只适合本机测试。
@@ -202,6 +202,10 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\build-tools\36.0.0;$env:ANDROI
 
 ## 更新记录
 
+- **v1.4.3（2026-12-31，versionCode 11）**：
+  - 修复统一认证登录成功后回跳腾讯企业邮箱报 `net::ERR_CLEARTEXT_NOT_PERMITTED`「网页无法打开」的问题：学校认证完成后会跳转到 `http://m.exmail.qq.com/cgi-bin/login?...`，而原网络安全配置只放行了 `nuist.edu.cn` 的 HTTP，导致安卓在请求发出前（腾讯返回 301 升级 HTTPS 之前）直接拦截。
+  - 安全配置保持 `base-config cleartextTrafficPermitted="false"`（全局默认禁止 HTTP 不变），仅精准增加 `exmail.qq.com` 与腾讯邮箱静态资源域 `qqmail.com` 到白名单；同时在内嵌窗口能拦截到的导航里将 `http://*.exmail.qq.com` 直接在本地改写为 `https://` 加载，避免票据参数走明文网络。
+  - 设备实测：精确使用截图中的 `http://m.exmail.qq.com/cgi-bin/login?...` 原始地址在内嵌窗口加载，成功升级为 HTTPS 并加载出腾讯企业邮箱页面，无错误提示；对照测试 `http://example.com` 依然被 `ERR_CLEARTEXT_NOT_PERMITTED` 正常拦截。
 - **v1.4.2（2026-12-31，versionCode 10）**：
   - 修复「我的 → 校园邮箱」在 App 内难打开/难登录的问题：确认学校官方个人邮箱入口 `https://mail.nuist.edu.cn/`（腾讯企业云邮箱，全体师生通用，默认账号 `学号@nuist.edu.cn`，密码同融合门户，登录统一走学校统一身份认证）。
   - 统一认证页在 App 内自动做纯视觉首屏适配：解除原页 `position: fixed` 锁屏与嵌套小滚动框、收起空白校徽块、收紧输入框间距，让学号、密码、验证码图片与「登录」按钮首屏完整可见；支持软键盘回车/完成直接触发官方原登录函数（不读取、不存储账号密码）。
