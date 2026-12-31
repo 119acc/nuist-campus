@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Bell,
   Bike,
@@ -33,13 +33,14 @@ import {
   CalendarRange,
   BriefcaseBusiness,
   Wifi,
-  BookOpenText,
   BookOpen,
   Info,
   GraduationCap,
   Save,
   Globe,
   List,
+  CalendarClock,
+  AlarmClockCheck,
 } from "lucide-react";
 import {
   campus,
@@ -52,6 +53,9 @@ import {
   until,
   dateKey,
   uniqueCourseCount,
+  diff,
+  stamp,
+  time,
 } from "./campus";
 import { APP_VERSION } from "./version";
 import { NoticeEntry } from "./ParcelTools.jsx";
@@ -252,6 +256,87 @@ function heroDayText(hero, today) {
   return hero.on === today ? "今天" : hero.on === add(today, 1) ? "明天" : md(hero.on);
 }
 
+/** 重要倒计时：来自考试安排、考试任务与通知提醒，展示最近 3 条。 */
+function CountdownCard({ ctx }) {
+  const { data, today, now, open } = ctx;
+  const items = [];
+  const examKeys = new Set();
+  for (const e of data.eduExams?.rows || []) {
+    if (!e?.date || e.date < today) continue;
+    const title = e.name + " 考试";
+    examKeys.add(title + "|" + e.date);
+    items.push({
+      key: "exam-" + e.id,
+      kind: "考试",
+      title,
+      date: e.date,
+      start: e.start,
+      target: stamp(e.date, e.start),
+      route: () => open("exams"),
+    });
+  }
+  for (const r of data.noticeReminders || []) {
+    if (!r?.url || !Number.isFinite(Number(r.at))) continue;
+    const d = dateKey(new Date(r.at));
+    if (d < today) continue;
+    items.push({
+      key: "notice-" + (r.id || r.url),
+      kind: "通知截止",
+      title: r.title,
+      date: d,
+      start: time(new Date(r.at)),
+      target: Number(r.at),
+      route: () =>
+        open("noticeDetail", { id: r.url, title: r.title, url: r.url, date: r.sourceDate || "" }),
+    });
+  }
+  for (const t of data.tasks || []) {
+    if (!t || t.done || t.kind !== "考试" || !(Number(t.at) > now)) continue;
+    const d = dateKey(new Date(t.at));
+    // 考试面板里的考试加入提醒后，不再重复显示同一条考试倒计时。
+    if (examKeys.has(t.title + "|" + d)) continue;
+    items.push({
+      key: "task-" + t.id,
+      kind: "考试",
+      title: t.title,
+      date: d,
+      start: time(new Date(t.at)),
+      target: Number(t.at),
+      route: () => open("alerts"),
+    });
+  }
+  const soon = items.sort((a, b) => a.target - b.target).slice(0, 3);
+  if (!soon.length) return null;
+  return (
+    <>
+      <Head action="提醒中心" onClick={() => open("alerts")}>
+        重要倒计时
+      </Head>
+      <div className="card countdownCard">
+        {soon.map((it) => {
+          const days = diff(it.date, today);
+          return (
+            <button className="line countdownRow" key={it.key} onClick={it.route}>
+              <span className="countdownDays">
+                <b>{days === 0 ? "今天" : days}</b>
+                <small>{days === 0 ? "" : "天后"}</small>
+              </span>
+              <span className="grow">
+                {it.title}
+                <small>
+                  {md(it.date)}
+                  {it.start ? " " + it.start : ""} · {it.kind}
+                </small>
+              </span>
+              <ChevronRight size={16} />
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function Home({ ctx }) {
   const { now, today, classes, data, open, go } = ctx;
   const todayRest = restName(data.calendar, today);
@@ -311,7 +396,7 @@ export function Home({ ctx }) {
       )}
 
       <button
-        className={"nextCard" + (hero ? "" : " empty")}
+        className={"nextCard" + (hero ? "" : " empty") + (current ? " live" : "")}
         onClick={() =>
           hero
             ? go(1, hero.on)
@@ -322,7 +407,7 @@ export function Home({ ctx }) {
       >
         <div className="nextTop">
           <span className="nextLabel">
-            <BookOpenText size={15} />
+            <i className={"nextPulse" + (current ? " on" : "")} />
             {current ? "正在上课" : "下一节课"}
           </span>
           {hero && (
@@ -347,6 +432,18 @@ export function Home({ ctx }) {
                 <p>{[hero.room, hero.teacher].filter(Boolean).join(" · ") || "地点待定"}</p>
               </div>
             </div>
+            {current && (
+              <div className="nextProgress" aria-hidden="true">
+                <i
+                  style={{
+                    width: Math.max(
+                      4,
+                      Math.min(100, Math.round(((now - hero.at) / (hero.until - hero.at)) * 100)),
+                    ) + "%",
+                  }}
+                />
+              </div>
+            )}
             <div className="nextFoot">
               <span>
                 {heroDayText(hero, today)} · {md(hero.on)}
@@ -362,7 +459,7 @@ export function Home({ ctx }) {
             <p>
               {data.courses.length
                 ? "查看本周其他时间的课程安排"
-                : "教务系统一键导入，或使用 Excel / ICS"}
+                : "明德格物 · 立己达人"}
             </p>
             <span className="nextCta">
               {data.courses.length ? "打开课表" : "开始导入"}
@@ -374,6 +471,7 @@ export function Home({ ctx }) {
 
       <WeekPulse ctx={ctx} />
       <CalendarCard ctx={ctx} />
+      <CountdownCard ctx={ctx} />
 
       <button className="parcelStrip parcelCard card" onClick={() => open("parcels")}>
         <span className="parcelGlyph">
@@ -639,6 +737,8 @@ export function Profile({ ctx }) {
       <div className="card">
         {[
           ["guide", "学业办事指南", "选课、缓考、成绩单、学生证等官方流程", BookOpen],
+          ["scores", "成绩查询", "教务成绩、学分与加权绩点", GraduationCap],
+          ["exams", "考试安排", "已排考试时间、考场与提醒", CalendarClock],
           ["transport", "校园交通", "南苑 / 金牛湖通勤与交通调整通知", Compass],
           ["health", "校医院与心理支持", "就医路线、心理中心与应急电话", ShieldCheck],
         ].map(([k, s, d, Icon]) => (
@@ -685,12 +785,43 @@ export function SettingsPanel({ ctx }) {
         ? "深色"
         : "浅色";
   function askPermission() {
+    const native = typeof window !== "undefined" ? window.Connect : null;
+    if (native?.openNotifySettings) {
+      native.openNotifySettings();
+      return;
+    }
     permission()
       .then(() =>
         tip(window.Connect ? "请确认系统通知权限" : "已开启通知"),
       )
       .catch((e) => tip(e.message));
   }
+  const nativeAlarm =
+    typeof window !== "undefined" && window.Connect?.exactAlarmStatus
+      ? window.Connect
+      : null;
+  const [exactAllowed, setExactAllowed] = useState(() => {
+    try {
+      return nativeAlarm ? !!nativeAlarm.exactAlarmStatus() : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!nativeAlarm) return;
+    const refresh = () => {
+      try {
+        setExactAllowed(!!nativeAlarm.exactAlarmStatus());
+      } catch {}
+    };
+    refresh();
+    const timer = setInterval(refresh, 3000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
   return (
     <>
       <Head>外观</Head>
@@ -766,6 +897,30 @@ export function SettingsPanel({ ctx }) {
           </span>
           <ChevronRight size={16} />
         </button>
+        {nativeAlarm && (
+          <button
+            className="line"
+            onClick={() => {
+              try {
+                nativeAlarm.requestExactAlarm?.();
+                tip("已打开精确闹钟授权页，允许后返回即可");
+              } catch {
+                tip("无法打开系统设置");
+              }
+            }}
+          >
+            <AlarmClockCheck size={18} />
+            <span className="grow">
+              精确闹钟
+              <small>
+                {exactAllowed
+                  ? "已允许 · 上课与考试提醒更准时"
+                  : "未允许 · 省电模式下提醒可能延迟"}
+              </small>
+            </span>
+            {!exactAllowed && <ChevronRight size={16} />}
+          </button>
+        )}
       </div>
 
       <Head>数据与关于</Head>

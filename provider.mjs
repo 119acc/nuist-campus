@@ -22,7 +22,6 @@ async function school() {
   }
   return calendarPromise;
 }
-let carrierFile;
 export async function api(req, res, port) {
   const reply = (status, body) => {
     res.writeHead(status, {
@@ -35,26 +34,6 @@ export async function api(req, res, port) {
   try {
     if (req.method === "GET" && req.url === "/api/calendar")
       return reply(200, await school());
-    if (req.method === "GET" && req.url === "/api/carriers") {
-      if (!carrierFile || Date.now() - carrierFile.at > 86400000) {
-        const resp = await fetch(
-          "https://api.kuaidi100.com/manager/openapi/download/kdbm.do",
-          { signal: AbortSignal.timeout(10000), redirect: "error" },
-        );
-        if (!resp.ok) throw Error("承运商目录下载失败");
-        const data = Buffer.from(await resp.arrayBuffer());
-        if (data.length > 2e6 || data.toString("ascii", 0, 2) !== "PK")
-          throw Error("承运商表格式异常");
-        carrierFile = { at: Date.now(), data };
-      }
-      res.writeHead(200, {
-        "Content-Type":
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Cache-Control": "no-store",
-        "X-Synced-At": String(carrierFile.at),
-      });
-      return res.end(carrierFile.data);
-    }
     return reply(404, { error: "未找到服务" });
   } catch (e) {
     return reply(502, {

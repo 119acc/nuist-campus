@@ -8,9 +8,12 @@ import {
   MapPin,
   Plus,
   Settings2,
+  Share2,
+  Image as ImageIcon,
 } from "lucide-react";
-import { add, day, md, wd, monday, week } from "./campus.js";
-import { activeTerm, restName } from "./api-model.js";
+import { buildWeekCard, shareCardCanvas } from "./shareCard.js";
+import { add, day, md, wd, monday, week, termContextFor } from "./campus.js";
+import { restName } from "./api-model.js";
 import {
   GRID_ROWS,
   PERIODS,
@@ -32,7 +35,7 @@ export function Schedule({ ctx }) {
   const [slideDir, setSlideDir] = useState(0);
 
   const mondayKey = monday(selected);
-  const active = activeTerm(selected, data.calendar);
+  const active = termContextFor(selected, data.calendar, data.courses);
   const termStart = active?.start || term;
   const w = week(selected, termStart);
   const maxW = active?.weeks || 20;
@@ -94,6 +97,92 @@ export function Schedule({ ctx }) {
   }
 
   const animClass = slideDir === 1 ? "slideNext" : slideDir === -1 ? "slidePrev" : "";
+
+  function weekText() {
+    const lines = [`信大校园 · ${weekLabel}（${md(mondayKey)}–${md(add(mondayKey, 6))}）`];
+    for (let i = 0; i < 7; i++) {
+      const date = add(mondayKey, i);
+      const rest = restName(data.calendar, date);
+      const list = weekEvents
+        .filter((c) => c.on === date)
+        .sort((a, b) => a.at - b.at);
+      if (rest) {
+        lines.push(`${wd(date)} ${md(date)} · ${rest}休课`);
+      } else if (!list.length) {
+        lines.push(`${wd(date)} ${md(date)} · 无课`);
+      } else {
+        lines.push(`${wd(date)} ${md(date)}`);
+        list.forEach((c) =>
+          lines.push(
+            `  ${c.start}-${c.end} ${c.name}${c.room ? " · " + shortRoom(c.room) : ""}`,
+          ),
+        );
+      }
+    }
+    return lines.join("\n");
+  }
+
+  async function shareWeek() {
+    const text = weekText();
+    try {
+      if (window.Connect?.shareText) {
+        window.Connect.shareText("本周课表", text);
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ title: "本周课表", text });
+        return;
+      }
+    } catch {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      tip("已复制本周课表，可直接粘贴分享");
+    } catch {
+      tip("当前环境不支持分享，请稍后重试");
+    }
+  }
+
+  function shareWeekCard() {
+    try {
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const date = add(mondayKey, i);
+        const rest = restName(data.calendar, date);
+        const list = weekEvents
+          .filter((c) => c.on === date)
+          .sort((a, b) => a.at - b.at);
+        days.push({
+          wd: "周" + "一二三四五六日"[i],
+          date: md(date),
+          rest: rest || "",
+          isToday: date === today,
+          items: list.slice(0, 4).map((c) => ({
+            time: c.start + "-" + c.end,
+            name: c.name,
+            room: shortRoom(c.room),
+            color: courseColorIndex(c),
+          })),
+        });
+      }
+      const canvas = buildWeekCard({
+        weekLabel,
+        rangeText: `${md(mondayKey)} – ${md(add(mondayKey, 6))}`,
+        days,
+      });
+      const mode = shareCardCanvas(canvas, `信大校园-${weekLabel}.png`, `${weekLabel} 课表`);
+      tip(
+        mode === "native"
+          ? "已打开系统分享"
+          : mode === "download"
+            ? "已保存课表图片"
+            : "生成课表图片失败",
+      );
+    } catch {
+      tip("生成课表图片失败");
+    }
+  }
 
   return (
     <>
@@ -442,6 +531,25 @@ export function Schedule({ ctx }) {
           </div>
         )}
       </div>
+
+      <button className="line shareWeekLine" onClick={shareWeek}>
+        <Share2 size={18} />
+        <span className="grow">
+          分享本周课表
+          <small>
+            {weekLabel} · {md(mondayKey)}–{md(add(mondayKey, 6))} 文字版
+          </small>
+        </span>
+        <ChevronRight size={16} />
+      </button>
+      <button className="line shareWeekLine" onClick={shareWeekCard}>
+        <ImageIcon size={18} />
+        <span className="grow">
+          生成课表分享图片
+          <small>{weekLabel} 竖版卡片 · 可直接发到班级群</small>
+        </span>
+        <ChevronRight size={16} />
+      </button>
 
       {view === "week" && (
         <>

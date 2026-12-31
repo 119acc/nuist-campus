@@ -19,8 +19,11 @@ import {
   NOTICE_CATEGORIES,
   OFFICIAL,
   fetchNotices,
+  fetchNoticesWithNext,
+  fetchNextNoticePage,
   noticeDeadlineLikely,
   noticeFocus,
+  sortNoticeItems,
 } from "./official";
 import {
   WATCH_PRESETS,
@@ -44,6 +47,7 @@ const TABS = [
 export default function Campus({ ctx }) {
   const [category, setCategory] = useState("student");
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [focusOnly, setFocusOnly] = useState(false);
@@ -89,13 +93,70 @@ export default function Campus({ ctx }) {
         ctx.cacheNotices("watchPool", { at: Date.now(), items: pool });
         return;
       }
-      const list = await fetchNotices(cat);
+      const page = await fetchNoticesWithNext(cat);
       if (request.current === id)
-        ctx.cacheNotices(cat, { at: Date.now(), items: list });
+        ctx.cacheNotices(cat, { at: Date.now(), items: page.items, next: page.next || {} });
     } catch (e) {
       if (request.current === id) setError(e.message || "读取官网通知失败");
     } finally {
       if (request.current === id) setLoading(false);
+    }
+  }
+
+  async function loadMore() {
+    if (category === "saved" || category === "watch" || loadingMore) return;
+    const entries = Object.entries(cacheRef.current?.[category]?.next || {}).filter(
+      ([, url]) => url,
+    );
+    if (!entries.length) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const results = await Promise.all(
+        entries.map(async ([path, url]) => {
+          try {
+            return { path, ...(await fetchNextNoticePage(url, path)) };
+          } catch {
+            return { path, failed: true, items: [], next: null };
+          }
+        }),
+      );
+      const fresh = results.flatMap((r) => r.items);
+      const latest = cacheRef.current?.[category] || { items: [] };
+      const nextMap = { ...(latest.next || {}) };
+      let changed = false;
+      let allFailed = true;
+      for (const r of results) {
+        if (r.failed) continue;
+        allFailed = false;
+        if (r.next) {
+          if (nextMap[r.path] !== r.next) {
+            nextMap[r.path] = r.next;
+            changed = true;
+          }
+        } else if (nextMap[r.path]) {
+          delete nextMap[r.path];
+          changed = true;
+        }
+      }
+      if (!fresh.length) {
+        // 翻到底时也要保存 next 变化，否则「加载更多」按钮会一直停留并反复请求空页。
+        if (changed)
+          ctx.cacheNotices(category, {
+            at: latest.at || Date.now(),
+            items: latest.items || [],
+            next: nextMap,
+          });
+        ctx.tip(allFailed ? "官网暂时无法访问，请稍后再试" : "没有更多通知了");
+        return;
+      }
+      ctx.cacheNotices(category, {
+        at: latest.at || Date.now(),
+        items: sortNoticeItems([...(latest.items || []), ...fresh]),
+        next: nextMap,
+      });
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -289,6 +350,25 @@ export default function Campus({ ctx }) {
               </div>
             </>
           )}
+          {typeof window !== "undefined" && window.Connect?.setWatchCheck && (
+            <label className="watchCheckRow">
+              <input
+                type="checkbox"
+                role="switch"
+                disabled={!keywords.length}
+                checked={!!ctx.data.watchCheck && keywords.length > 0}
+                onChange={(e) => ctx.update({ watchCheck: e.target.checked })}
+              />
+              <span className="grow">
+                后台定时检查关注词
+                <small>
+                  {keywords.length
+                    ? "约每 3 小时在本机检查一次官网通知，命中后发系统通知（无服务器）"
+                    : "先添加至少一个关注词，才能开启后台检查"}
+                </small>
+              </span>
+            </label>
+          )}
         </div>
       )}
 
@@ -411,6 +491,17 @@ export default function Campus({ ctx }) {
           {expanded ? "收起通知" : `展开全部 ${matched.length} 条`}
         </button>
       )}
+      {category !== "saved" &&
+        category !== "watch" &&
+        Object.values(ctx.data.noticeCache?.[category]?.next || {}).some(Boolean) && (
+          <button
+            className="soft expandBtn noticeLoadMore"
+            onClick={loadMore}
+            disabled={loadingMore || loading}
+          >
+            {loadingMore ? "正在读取下一页…" : "加载更多通知"}
+          </button>
+        )}
       <small className="noticeFoot">
         来自南信大信息公告栏，点开可看重点摘要、收藏或设提醒；约每 30 分钟自动更新，具体安排以学校官网原文为准。
       </small>

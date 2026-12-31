@@ -36,11 +36,13 @@ import {
   campus,
   adjust,
   courseNameKey,
+  pickCourseFields,
 } from "./campus";
 import {
   calendarInsight,
   calendarHeadline,
   calendarEnd,
+  calendarStale,
   restRanges,
 } from "./api-model";
 import { readCourses } from "./imports";
@@ -208,19 +210,22 @@ export function CourseForm({ ctx, c = {}, move = false }) {
         }
         if (!v.name) throw Error("请填写课程名称");
         if (!single) weeks(v.weeks);
-        let item = {
-          ...c,
-          ...v,
-          id: c.id || id(),
-          term: c.term || term,
-          day: Number(v.day) || day(v.date),
-        };
-        delete item.color;
+        // 只写入白名单字段，避免把课次事件的 on/at/pos/lane 等运行时字段落盘。
+        const base = pickCourseFields(c);
         const picked = Number(v.color);
+        const item = {
+          ...base,
+          ...v,
+          id: base.id || id(),
+          term: base.term || term,
+          day: single ? day(v.date) : Number(v.day) || day(v.date),
+        };
+        if (single) delete item.weeks;
+        delete item.color;
         if (isValidColor(picked)) item.color = picked;
         let courses = [...data.courses.filter((x) => x.id !== item.id), item];
         if (isValidColor(item.color))
-          courses = recolorCourse(courses, item.name, item.color);
+          courses = recolorCourse(courses, item.name, item.color, item.term || "");
         else courses = assignCourseColors(courses);
         const conflicts = conflictsWith(courses, item);
         const commit = () =>
@@ -365,7 +370,7 @@ export function GroupForm({ ctx, x }) {
           return item;
         });
         if (isValidColor(picked))
-          courses = recolorCourse(courses, nextName, picked);
+          courses = recolorCourse(courses, nextName, picked, term);
         else courses = assignCourseColors(courses);
         finish({ courses }, "整门课已更新");
       }}
@@ -405,11 +410,7 @@ export function Term({ ctx }) {
         index: i,
       }))
     : [];
-  const stale =
-    !cal?.terms?.length ||
-    !cal?.counts?.length ||
-    !cal.rest ||
-    Date.now() - (cal.synced || 0) >= 7 * 86400000;
+  const stale = calendarStale(cal, ctx.today);
   const [checking, setChecking] = useState(stale);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -573,6 +574,7 @@ export function Importer({ ctx }) {
     [sourceLabel, setSourceLabel] = useState("教务系统");
   const eduReady = hasEduBridge();
   let poll = useRef(null);
+  const eduOpen = useRef(false);
   const msgRef = useRef(null);
   const live = useRef({ courses: ctx.data.courses, term: ctx.term });
   live.current = { courses: ctx.data.courses, term: ctx.term };
@@ -613,6 +615,7 @@ export function Importer({ ctx }) {
 
   function applyEduResult(raw) {
     stopPoll();
+    eduOpen.current = false;
     toggle(false);
     try {
       const payload = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -640,12 +643,20 @@ export function Importer({ ctx }) {
     window.__onEduResult = (raw) => applyEduResult(raw);
     window.__onEduError = (err) => {
       stopPoll();
+      eduOpen.current = false;
       toggle(false);
       setPreview(null);
       msg(String(err || "教务导入未完成"));
     };
     return () => {
       stopPoll();
+      // 导入面板被关闭（返回/点遮罩）时，同步关闭原生教务窗口，避免结果回传丢失。
+      if (eduOpen.current) {
+        eduOpen.current = false;
+        try {
+          window.Connect?.eduClose?.();
+        } catch {}
+      }
       if (window.__onEduResult) window.__onEduResult = null;
       if (window.__onEduError) window.__onEduError = null;
     };
@@ -676,6 +687,7 @@ export function Importer({ ctx }) {
       msg("无法打开教务窗口 · " + e.message);
       return;
     }
+    eduOpen.current = true;
     poll.current = setInterval(() => {
       let raw = "",
         err = "";
@@ -687,6 +699,7 @@ export function Importer({ ctx }) {
       }
       if (err) {
         stopPoll();
+        eduOpen.current = false;
         toggle(false);
         msg(err);
         return;
@@ -697,6 +710,7 @@ export function Importer({ ctx }) {
 
   function cancelEdu() {
     stopPoll();
+    eduOpen.current = false;
     toggle(false);
     window.Connect.eduClose?.();
     msg("已取消本次教务导入");

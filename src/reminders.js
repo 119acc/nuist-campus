@@ -42,6 +42,19 @@ export function reminders(data, all) {
       : []),
   ].sort((a, b) => a.at - b.at);
 }
+/** 已到时间但尚未确认的提醒（上课提醒由课表页展示，不计入铃铛抖动）。 */
+export function overdueAlarms(list, now = Date.now()) {
+  return (list || []).filter(
+    (t) => t && t.at <= now && !String(t.label || "").startsWith("上课"),
+  );
+}
+
+/** 是否有"新到期且尚未查看"的提醒：用户在提醒中心确认后 ackAt 更新，铃铛停止抖动。 */
+export function hasDue(list, now = Date.now(), ackAt = 0) {
+  const ack = Number(ackAt) || 0;
+  return overdueAlarms(list, now).some((t) => t.at > ack);
+}
+
 const CLASS_HORIZON = 35 * 86400000;
 const MAX_ALARMS = 160;
 
@@ -55,9 +68,6 @@ export function alarmWindow(list, now = Date.now()) {
   return [...fixed, ...classes].sort((a, b) => a.at - b.at).slice(0, MAX_ALARMS);
 }
 
-export function syncNative(list, now = Date.now()) {
-  window.Connect?.schedule(JSON.stringify(alarmWindow(list, now)));
-}
 export async function permission() {
   if (window.Connect) {
     window.Connect.notifyAccess();

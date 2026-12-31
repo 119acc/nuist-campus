@@ -1,6 +1,6 @@
 import React from "react";
 import { CalendarDays } from "lucide-react";
-import { add, md, monday, week } from "./campus.js";
+import { add, md, monday, week, courseTerms, termWeeks } from "./campus.js";
 import { activeTerm, restName } from "./api-model.js";
 import { weekDayPills, weekRhythmSummary } from "./insights.js";
 
@@ -63,9 +63,21 @@ export function WeekPulse({ ctx }) {
 export function WeekPickerPanel({ ctx }) {
   const cal = ctx.data.calendar;
   const active = activeTerm(ctx.selected, cal);
-  const terms = cal?.terms?.length
+  const calTerms = cal?.terms?.length
     ? cal.terms.map((start, i) => ({ start, weeks: cal.counts?.[i] || 20, index: i }))
     : [{ start: ctx.term, weeks: 20, index: 0 }];
+  // 课表记录中出现过的旧学期（校历只提供当前学年两个学期）
+  const legacyTerms = courseTerms(ctx.data.courses)
+    .filter((start) => !calTerms.some((t) => t.start === start))
+    .sort()
+    .reverse()
+    .map((start) => ({
+      start,
+      weeks: termWeeks(ctx.data.courses, start),
+      index: -1,
+      legacy: true,
+    }));
+  const terms = [...calTerms, ...legacyTerms];
   const today = ctx.today;
 
   return (
@@ -77,8 +89,12 @@ export function WeekPickerPanel({ ctx }) {
         return (
           <div className="card weekPickGroup" key={t.start}>
             <div className="weekPickHead">
-              <b>{t.index === 0 ? "秋季学期" : "春季学期"}</b>
-              <small>{md(t.start)} 起 · 共 {t.weeks} 周</small>
+              <b>
+                {t.legacy ? "历史学期" : t.index === 0 ? "秋季学期" : "春季学期"}
+              </b>
+              <small>
+                {md(t.start)} 起 · 共 {t.weeks} 周{t.legacy ? " · 来自课表记录" : ""}
+              </small>
             </div>
             <div className="weekPickGrid">
               {Array.from({ length: t.weeks }, (_, i) => {

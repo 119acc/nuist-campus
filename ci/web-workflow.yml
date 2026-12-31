@@ -1,0 +1,21 @@
+# 说明：本机发布所用 PAT 无 workflow 权限，工作流文件暂存于 ci/ 目录避免推送被拒。
+# 如需启用 GitHub Actions，请将其复制为 .github/workflows/ci.yml 后再提交（需账号具备 workflow scope）。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

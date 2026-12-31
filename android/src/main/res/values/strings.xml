@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_widget_desc">显示正在上或下一节课的课程与时间</string>
+    <string name="app_widget_today_desc">显示今日课表与上课时间</string>
+    <string name="shortcut_schedule">课表</string>
+    <string name="shortcut_schedule_long">打开课程表</string>
+    <string name="shortcut_alerts">提醒</string>
+    <string name="shortcut_alerts_long">打开提醒中心</string>
+    <string name="shortcut_parcels">快递</string>
+    <string name="shortcut_parcels_long">打开快递取件</string>
+    <string name="shortcut_campus">校园</string>
+    <string name="shortcut_campus_long">打开校园通知与地图</string>
+</resources>

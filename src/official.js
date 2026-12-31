@@ -38,6 +38,11 @@ export const NOTICE_CATEGORIES = [
   { id: "xyhd", label: "校园活动", paths: ["xyhd.htm"] },
   { id: "cxcy", label: "创新创业", paths: ["cxcy.htm"] },
   { id: "zsjy", label: "招生就业", paths: ["zsjy.htm"] },
+  { id: "wjgg", label: "文件公告", paths: ["wjgg.htm"] },
+  { id: "hytz2", label: "会议通知", paths: ["hytz2.htm"] },
+  { id: "xsbg", label: "学术报告", paths: ["xsbg.htm"] },
+  { id: "kyxx", label: "科研信息", paths: ["kyxx.htm"] },
+  { id: "xydt", label: "学院动态", paths: ["xydt.htm"] },
   { id: "qt", label: "其他", paths: ["qt.htm"] },
 ];
 
@@ -126,14 +131,23 @@ export function noticeFocus(item) {
 }
 
 function categoryFromPath(path = "") {
-  const category = NOTICE_CATEGORIES.find((c) => c.paths.includes(path));
-  return category && category.id !== "student" && category.id !== "all"
-    ? category.label
-    : "";
+  // 跳过聚合栏目（student/all），按具体栏目匹配，否则 jxks.htm 会被 student 抢先命中导致分类为空。
+  const category = NOTICE_CATEGORIES.find(
+    (c) => c.id !== "student" && c.id !== "all" && c.paths.includes(path),
+  );
+  return category ? category.label : "";
 }
 
 /** 解析 bulletin.nuist.edu.cn 的新闻列表 HTML。结构变化时返回空数组，由界面提示用户。 */
 export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
+  return parseBulletinPage(html, base, path).items;
+}
+
+/**
+ * 解析一页公告列表，同时返回「下页」链接（相对当前页 URL 解析并限制在公告栏域名内）。
+ * 列表项链接（content.jsp?...）依赖当前页路径解析，翻页时必须传当前页 URL 作为 base。
+ */
+export function parseBulletinPage(html, pageUrl = OFFICIAL.bulletin, path = "") {
   const blocks =
     String(html || "").match(
       /<li\b[^>]*class="[^"]*\bnews\b[^"]*"[^>]*>[\s\S]*?<\/li>/gi,
@@ -154,7 +168,7 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
     if (!title) continue;
     let url;
     try {
-      url = new URL(href, base).href;
+      url = new URL(href, pageUrl).href;
     } catch {
       continue;
     }
@@ -189,7 +203,26 @@ export function parseBulletinList(html, base = OFFICIAL.bulletin, path = "") {
       source: path || "index.htm",
     });
   }
-  return items;
+  let next = null;
+  const nextMatch =
+    /<span[^>]*class="[^"]*\bp_next\b[^"]*"[^>]*>\s*<a[^>]*\bhref="([^"]+)"/i.exec(
+      String(html || ""),
+    );
+  if (nextMatch && nextMatch[1] && !/^javascript:/i.test(nextMatch[1])) {
+    try {
+      const cur = new URL(pageUrl);
+      const target = new URL(nextMatch[1], pageUrl);
+      if (
+        (target.protocol === "https:" || target.protocol === "http:") &&
+        target.host.toLowerCase() === "bulletin.nuist.edu.cn" &&
+        target.href !== cur.href
+      )
+        next = target.href;
+    } catch {
+      next = null;
+    }
+  }
+  return { items, next };
 }
 
 function nativeBridge() {
@@ -249,37 +282,61 @@ async function fetchHtml(url) {
 
 const inflight = new Map();
 
-/** 按栏目读取官网公告。一个栏目失败不影响其他栏目；同栏目并发请求复用同一 Promise。 */
-export function fetchNotices(categoryId = "student") {
+export function sortNoticeItems(items) {
+  const seen = new Set();
+  return (items || [])
+    .filter((item) => item && item.id && !seen.has(item.id) && (seen.add(item.id), true))
+    .sort((a, b) => {
+      const pa = noticeFocus(a) ? 1 : 0;
+      const pb = noticeFocus(b) ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      return (b.date || "").localeCompare(a.date || "");
+    });
+}
+
+/** 读取栏目首页（多路径栏目并发抓取各路径首页），返回去重排序后的列表与各路径的「下页」地址。 */
+export function fetchNoticesWithNext(categoryId = "student") {
   const category =
     NOTICE_CATEGORIES.find((c) => c.id === categoryId) || NOTICE_CATEGORIES[0];
   if (inflight.has(category.id)) return inflight.get(category.id);
   const job = (async () => {
-    const lists = await Promise.all(
+    const pages = await Promise.all(
       category.paths.map(async (path) => {
         try {
           const url = new URL(path, OFFICIAL.bulletin).href;
           const html = await fetchHtml(url);
-          return parseBulletinList(html, OFFICIAL.bulletin, path);
+          const page = parseBulletinPage(html, url, path);
+          return { path: path || "index", items: page.items, next: page.next };
         } catch {
-          return [];
+          return { path: path || "index", items: [], next: null };
         }
       }),
     );
-    const merged = lists.flat();
+    const merged = sortNoticeItems(pages.flatMap((p) => p.items));
     if (!merged.length) throw Error("未能读取官网通知，请检查网络或稍后再试");
-    const seen = new Set();
-    return merged
-      .filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
-      .sort((a, b) => {
-        const pa = noticeFocus(a) ? 1 : 0;
-        const pb = noticeFocus(b) ? 1 : 0;
-        if (pa !== pb) return pb - pa;
-        return (b.date || "").localeCompare(a.date || "");
-      });
+    const next = {};
+    for (const p of pages) if (p.next) next[p.path] = p.next;
+    return { items: merged, next };
   })().finally(() => inflight.delete(category.id));
   inflight.set(category.id, job);
   return job;
+}
+
+/** 兼容旧调用：只取列表数组。 */
+export async function fetchNotices(categoryId = "student") {
+  return (await fetchNoticesWithNext(categoryId)).items;
+}
+
+/** 读取某个栏目路径的下一页（地址必须是公告栏域名），返回该页条目与新的下页地址。 */
+export async function fetchNextNoticePage(url, path = "") {
+  const target = new URL(url);
+  if (
+    (target.protocol !== "https:" && target.protocol !== "http:") ||
+    target.host.toLowerCase() !== "bulletin.nuist.edu.cn"
+  )
+    throw Error("翻页地址无效");
+  const html = await fetchHtml(target.href);
+  return parseBulletinPage(html, target.href, path === "index" ? "" : path);
 }
 
 /** 从官网通知详情页 HTML 中提取正文纯文本（去掉导航、脚本与页脚等噪声）。 */

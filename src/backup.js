@@ -1,5 +1,5 @@
 // 本地备份与课表导出：生成/校验 JSON 备份，导出标准 ICS 日历。
-import { schedule, uniqueCourseCount } from "./campus.js";
+import { sanitizeCourse, schedule, uniqueCourseCount } from "./campus.js";
 import { APP_VERSION } from "./version.js";
 
 export const BACKUP_APP = "nuist-campus";
@@ -39,6 +39,9 @@ export function makeBackup(data, now = new Date()) {
       theme: data.theme || "auto",
       lead: Number(data.lead) || 0,
       term: data.term || "",
+      ackAlarmsAt: Number(data.ackAlarmsAt) || 0,
+      onboarded: !!data.onboarded,
+      watchCheck: !!data.watchCheck,
       calendar: data.calendar || null,
     },
   };
@@ -68,9 +71,8 @@ export function parseBackup(text) {
   if (!src || typeof src !== "object" || !Array.isArray(src.courses))
     throw Error("备份文件缺少课表数据");
   if (src.courses.length > 3000) throw Error("备份中的课程数量异常");
-  const courses = src.courses.filter(
-    (c) => c && typeof c === "object" && typeof c.name === "string" && c.name.trim(),
-  );
+  // 逐条校验并归一化：缺周次/星期/时间或时间倒挂的坏记录直接丢弃，避免恢复后启动即崩溃。
+  const courses = src.courses.map(sanitizeCourse).filter(Boolean);
   const parcels = Array.isArray(src.parcels)
     ? src.parcels.filter((p) => p && typeof p === "object").slice(0, 1000)
     : [];
@@ -163,6 +165,11 @@ export function parseBackup(text) {
     theme,
     lead,
     term: typeof src.term === "string" ? src.term : "",
+    ackAlarmsAt: Number(src.ackAlarmsAt) || 0,
+    onboarded: !!src.onboarded,
+    watchCheck: !!src.watchCheck,
+    eduScores: null,
+    eduExams: null,
     noticeCache: {},
   };
   if (src.calendar && typeof src.calendar === "object")

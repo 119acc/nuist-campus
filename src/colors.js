@@ -108,11 +108,14 @@ export function assignColorsAgainst(existing, incoming) {
   return all.slice(base.length);
 }
 
-/** 把一门课（同名全部记录）改成指定颜色，用于手动调色。 */
-export function recolorCourse(courses, name, color) {
+/** 把一门课（同名全部记录）改成指定颜色；传入 term 时只作用于该学期的同名课程。 */
+export function recolorCourse(courses, name, color, term) {
   if (!isValidColor(color)) return courses;
   const key = String(name || "").trim();
-  return (courses || []).map((c) =>
-    String(c.name || "").trim() === key ? { ...c, color } : c,
-  );
+  const scope = term === undefined || term === null ? null : String(term);
+  return (courses || []).map((c) => {
+    if (String(c.name || "").trim() !== key) return c;
+    if (scope !== null && String(c.term || "") !== scope) return c;
+    return { ...c, color };
+  });
 }

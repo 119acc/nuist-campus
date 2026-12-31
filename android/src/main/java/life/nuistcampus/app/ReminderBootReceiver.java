@@ -15,6 +15,9 @@ public class ReminderBootReceiver extends BroadcastReceiver {
             final Context app = c.getApplicationContext();
             new Thread(() -> {
                 try { ReminderScheduler.restore(app); }
+                catch (Exception ignored) {}
+                try { NoticeWatch.restore(app); }
+                catch (Exception ignored) {}
                 finally { pending.finish(); }
             }, "reminder-restore").start();
         }

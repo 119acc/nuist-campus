@@ -2,7 +2,6 @@ export const campus = {
   name: "南京信息工程大学",
   id: "nuist",
   weekCount: 20,
-  terms: ["2026-08-31", "2027-02-22"],
   calendar:
     "https://i.nuist.edu.cn/qljfwapp/sys/lwSchoolCalendar/schoolYearCalendar.do",
   portal: "https://jwxt.nuist.edu.cn/",
@@ -27,8 +26,14 @@ export const md = (s) => +s.slice(5, 7) + "月" + +s.slice(8) + "日";
 export const wd = (s) => "周" + " 一二三四五六日"[day(s)];
 export const time = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
 export const stamp = (s, t) => new Date(s + "T" + t + ":00").getTime();
-export const termFor = (s) =>
-  campus.terms.filter((t) => t <= s).pop() || campus.terms[0];
+/** 没有校历数据时的兜底学期基准：秋季 8-31，春季 2-22（仅用于离线/首次启动的临时推算）。 */
+export const termFor = (s) => {
+  const y = Number(String(s || "").slice(0, 4)) || new Date().getFullYear();
+  const m = Number(String(s || "").slice(5, 7)) || 1;
+  if (m >= 8) return y + "-08-31";
+  if (m >= 2) return y + "-02-22";
+  return y - 1 + "-08-31";
+};
 export function id() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -99,6 +104,69 @@ export function adjust(list, c, to) {
 export const courseNameKey = (c) => String(c?.name || "").trim();
 export const courseGroupKey = (c) =>
   String(c?.term || "") + "|" + courseNameKey(c);
+
+/** 仅保留常规排课记录（排除单次补课/调课记录），用于整门课删除等批量操作。 */
+export const recurringRecords = (records) =>
+  (records || []).filter((c) => c && !c.date);
+
+/** 按白名单取出课程的可持久化字段，避免把事件运行时字段（on/at/pos/lane 等）写进课表。 */
+export function pickCourseFields(c) {
+  const out = {};
+  if (!c || typeof c !== "object") return out;
+  if (typeof c.id === "string" && c.id) out.id = c.id;
+  for (const k of ["name", "weeks", "date", "room", "teacher", "term"]) {
+    if (typeof c[k] === "string" && c[k]) out[k] = c[k];
+  }
+  if (Number.isInteger(c.day)) out.day = c.day;
+  if (typeof c.start === "string" && c.start) out.start = c.start;
+  if (typeof c.end === "string" && c.end) out.end = c.end;
+  if (Number.isInteger(c.color)) out.color = c.color;
+  if (Array.isArray(c.skip) && c.skip.length)
+    out.skip = c.skip.filter((d) => typeof d === "string");
+  return out;
+}
+
+const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 校验并归一化单条课程；结构不合法时返回 null（备份恢复、旧数据加载时使用）。 */
+export function sanitizeCourse(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const name = String(raw.name ?? "").trim().slice(0, 120);
+  if (!name) return null;
+  const start = String(raw.start ?? "").trim();
+  const end = String(raw.end ?? "").trim();
+  if (!CLOCK_RE.test(start) || !CLOCK_RE.test(end) || start >= end) return null;
+  const idValue =
+    typeof raw.id === "string" && raw.id ? raw.id : typeof raw.id === "number" ? String(raw.id) : id();
+  const date = DATE_ONLY_RE.test(String(raw.date ?? "")) ? String(raw.date) : "";
+  let out;
+  if (date) {
+    out = { id: idValue, name, date, start, end };
+    if (DATE_ONLY_RE.test(String(raw.term ?? ""))) out.term = String(raw.term);
+  } else {
+    const term = DATE_ONLY_RE.test(String(raw.term ?? "")) ? String(raw.term) : "";
+    const dayNum = Number(raw.day);
+    const weeksExpr = String(raw.weeks ?? "").trim();
+    if (!term || !Number.isInteger(dayNum) || dayNum < 1 || dayNum > 7) return null;
+    try {
+      weeks(weeksExpr);
+    } catch {
+      return null;
+    }
+    out = { id: idValue, name, term, day: dayNum, weeks: weeksExpr, start, end };
+  }
+  if (typeof raw.room === "string" && raw.room.trim()) out.room = raw.room.trim().slice(0, 120);
+  if (typeof raw.teacher === "string" && raw.teacher.trim())
+    out.teacher = raw.teacher.trim().slice(0, 80);
+  if (Number.isInteger(raw.color) && raw.color >= 0 && raw.color < 12) out.color = raw.color;
+  if (Array.isArray(raw.skip)) {
+    const skip = [...new Set(raw.skip.filter((d) => typeof d === "string" && DATE_ONLY_RE.test(d)))].slice(0, 80);
+    if (skip.length) out.skip = skip;
+  }
+  return out;
+}
+/** 整门课分组：同名同期课程归为一门，旧学期单独归档。 */
 export function groupCourses(courses) {
   const map = new Map();
   for (const c of courses || []) {
@@ -120,6 +188,46 @@ export function groupCourses(courses) {
 }
 export function uniqueCourseCount(courses) {
   return new Set((courses || []).map(courseGroupKey)).size;
+}
+
+/** 课表记录中出现过的历史学期起始日（升序、去重，仅常规排课记录）。 */
+export function courseTerms(courses) {
+  const set = new Set();
+  for (const c of courses || []) {
+    if (!c || c.date) continue;
+    const term = String(c.term || "");
+    if (DATE_ONLY_RE.test(term)) set.add(term);
+  }
+  return [...set].sort();
+}
+
+/** 某学期在课表记录中出现的最大周次（历史学期周次网格与周数显示用）。 */
+export function termWeeks(courses, term) {
+  let max = 0;
+  for (const c of courses || []) {
+    if (!c || c.date || String(c.term || "") !== String(term)) continue;
+    try {
+      for (const n of weeks(c.weeks)) if (n > max) max = n;
+    } catch {}
+  }
+  return max || 20;
+}
+
+/** 根据选中日期推断学期：优先校历学期（含准确周数），其次历史课程记录中的学期。 */
+export function termContextFor(date, calendar, courses) {
+  const calTerms = Array.isArray(calendar?.terms) ? calendar.terms : [];
+  const all = [...new Set([...calTerms, ...courseTerms(courses)])].sort();
+  let pick = null;
+  for (const start of all) if (start <= date) pick = start;
+  if (!pick) return null;
+  const idx = calTerms.indexOf(pick);
+  if (idx >= 0)
+    return {
+      start: pick,
+      weeks: calendar.counts?.[idx] || termWeeks(courses, pick),
+      fromCalendar: true,
+    };
+  return { start: pick, weeks: termWeeks(courses, pick), fromCalendar: false };
 }
 function occKey(c, on) {
   return [String(c.name || "").trim(), on || c.date || c.on, c.start, c.end].join("|");
@@ -253,4 +361,9 @@ export const initial = () => ({
   readNotices: [],
   watchKeywords: [],
   noticeCache: {},
+  ackAlarmsAt: 0,
+  onboarded: false,
+  watchCheck: false,
+  eduScores: null,
+  eduExams: null,
 });

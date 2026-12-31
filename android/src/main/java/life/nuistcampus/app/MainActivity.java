@@ -4,7 +4,10 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.content.res.Configuration;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -15,72 +18,18 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.*;
+import static life.nuistcampus.app.WebPolicy.*;
 
 public class MainActivity extends Activity {
     final String origin="https://appassets.androidplatform.net";
     WebView web;
     final java.util.concurrent.ExecutorService fetchPool=java.util.concurrent.Executors.newFixedThreadPool(3);
     final java.util.concurrent.ConcurrentHashMap<String,String> fetchResults=new java.util.concurrent.ConcurrentHashMap<>();
-    private static String fetchBulletinBlocking(String url){
-        try{
-            if(url==null||url.length()>600)return "";
-            java.net.URI p=new java.net.URI(url);
-            if(!"https".equalsIgnoreCase(p.getScheme())||p.getUserInfo()!=null||p.getPort()!=-1
-               ||!"bulletin.nuist.edu.cn".equalsIgnoreCase(p.getHost()))return "";
-            java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
-            try{
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(6000);c.setReadTimeout(9000);
-                c.setRequestProperty("Accept","text/html,application/xhtml+xml");
-                c.setRequestProperty("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-                int st=c.getResponseCode();
-                if(st<200||st>=300)return "";
-                byte[] raw;
-                try(InputStream input=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                    byte[] buf=new byte[8192];int n;
-                    while((n=input.read(buf))>0){
-                        if(out.size()+n>1600000)return "";
-                        out.write(buf,0,n);
-                    }
-                    raw=out.toByteArray();
-                }
-                // 公告栏主机可能返回无 Content-Encoding 头的 gzip 内容，按魔数判断。
-                if(raw.length>2&&(raw[0]&0xff)==0x1f&&(raw[1]&0xff)==0x8b){
-                    try(java.util.zip.GZIPInputStream gz=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(raw));
-                        ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                        byte[] buf=new byte[8192];int n;
-                        while((n=gz.read(buf))>0){
-                            if(out.size()+n>1600000)return "";
-                            out.write(buf,0,n);
-                        }
-                        return new String(out.toByteArray(),StandardCharsets.UTF_8);
-                    }
-                }
-                return new String(raw,StandardCharsets.UTF_8);
-            }finally{c.disconnect();}
-        }catch(Exception e){return "";}
-    }
+    private static String fetchBulletinBlocking(String url){ return BulletinHttp.fetch(url); }
     ValueCallback<Uri[]> upload;
     static final int PICK=9, SAVE=10, SAVE_TEXT=11;
     private String pendingSaveText, pendingSaveMime;
     final List<String> apps=Arrays.asList("com.cainiao.wireless","com.tencent.mm","com.chaoxing.mobile","com.klcxkj.zqxy","com.qiekj.user");
-    private static boolean nuistHost(String host){
-        if(host==null)return false;
-        host=host.toLowerCase(Locale.ROOT);
-        return host.equals("nuist.edu.cn")||host.endsWith(".nuist.edu.cn");
-    }
-    private static boolean isSafeWebUri(Uri u){
-        if(u==null)return false;
-        String s=u.getScheme(), h=u.getHost();
-        if(s==null||!(s.equalsIgnoreCase("http")||s.equalsIgnoreCase("https")))return false;
-        if(h==null||h.isEmpty()||u.getUserInfo()!=null)return false;
-        int p=u.getPort();
-        return p==-1||(s.equalsIgnoreCase("http")&&p==80)||(s.equalsIgnoreCase("https")&&p==443);
-    }
-    private static boolean isDownloadUrl(Uri u){
-        if(u==null||u.getPath()==null)return false;
-        return u.getPath().toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|apk|mp4|mp3)$");
-    }
     void external(Uri uri){
         if(uri==null)return;
         String scheme=uri.getScheme();
@@ -134,6 +83,8 @@ public class MainActivity extends Activity {
     // 教务一键导入：独立 eduWeb 覆盖窗口，复用拾光原版脚本与 glass-timetable 的 SHIM_JS/NativeBridge 契约。
     private android.widget.FrameLayout container;
     private WebView eduWeb;
+    private boolean eduLoginOnly=false;
+    private final SgBridge sgBridge=new SgBridge();
     private android.widget.LinearLayout eduRoot;
     private android.widget.TextView eduStatus;
     private String eduPending="";
@@ -204,10 +155,14 @@ public class MainActivity extends Activity {
     }
     private void runEduScript(){
         if(eduWeb==null)return;
+        if(!isJwxtHost(eduWeb.getUrl())){
+            Toast.makeText(this,"请先登录教务并打开「我的课表」页面",Toast.LENGTH_SHORT).show();
+            return;
+        }
         String adapter=assetText("adaptors/nuist.js");
         if(adapter.isEmpty()){Toast.makeText(this,"适配脚本缺失",0).show();return;}
         eduStatus.setText("正在读取教务课表…");
-        eduStatus.setTextColor(0xff17624e);
+        eduStatus.setTextColor(0xff1464d8);
         // SHIM_JS 自带幂等守卫；原版脚本包在独立函数作用域内执行，避免同一页面重复点击时顶层 const 重复声明报错。
         String wrapped=SHIM_JS+"\n(function(){try{\n"+adapter+"\n}catch(e){if(window.shiguangBridge)window.shiguangBridge.showToast('脚本执行异常：'+(e&&e.message?e.message:String(e)));}\n})();";
         eduWeb.evaluateJavascript(wrapped,null);
@@ -216,52 +171,56 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
         d.setColor(color);d.setCornerRadius(radius);return d;
     }
-    private void openEdu(){
+    private void openEdu(){ openEdu(false); }
+    /** loginOnly=true：只用于登录教务（成绩/考试查询前的重新登录），登录后点按钮直接返回应用。 */
+    private void openEdu(final boolean loginOnly){
         if(eduWeb!=null)return;
+        eduLoginOnly=loginOnly;
         eduPending="";eduError="";eduCourses="";eduSlots="";eduTermStart="";
         final int dp=(int)(getResources().getDisplayMetrics().density+0.5f);
         eduRoot=new android.widget.LinearLayout(this);
         eduRoot.setOrientation(android.widget.LinearLayout.VERTICAL);
-        eduRoot.setBackgroundColor(0xfff4f0e6);
-        eduRoot.setBackgroundColor(0xfff4f0e6);
+        eduRoot.setBackgroundColor(0xffeef3fa);
 
         android.widget.LinearLayout bar=new android.widget.LinearLayout(this);
         bar.setOrientation(android.widget.LinearLayout.VERTICAL);
         bar.setPadding(14*dp,12*dp,14*dp,9*dp);
-        bar.setBackgroundColor(0xfffffdf7);
+        bar.setBackgroundColor(0xfffcfdff);
 
         android.widget.LinearLayout topRow=new android.widget.LinearLayout(this);
         topRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         topRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.Button back=new android.widget.Button(this);
         back.setText("‹ 返回");back.setTextSize(13);back.setAllCaps(false);
-        back.setTextColor(0xff17624e);
-        back.setBackground(roundBg(0xffe3efe9,12*dp));
+        back.setTextColor(0xff1464d8);
+        back.setBackground(roundBg(0xffe2edff,12*dp));
         back.setPadding(10*dp,5*dp,11*dp,6*dp);
         back.setMinHeight(0);back.setMinimumHeight(0);back.setMinWidth(0);back.setMinimumWidth(0);
-        back.setOnClickListener(v->closeEdu("已取消本次教务导入"));
+        back.setOnClickListener(v->closeEdu(loginOnly?"已关闭教务登录":"已取消本次教务导入"));
         topRow.addView(back,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         android.widget.TextView title=new android.widget.TextView(this);
-        title.setText("教务课表导入");title.setTextSize(17);
-        title.setTextColor(0xff17231f);title.setGravity(android.view.Gravity.CENTER);
+        title.setText(loginOnly?"教务登录":"教务课表导入");title.setTextSize(17);
+        title.setTextColor(0xff132238);title.setGravity(android.view.Gravity.CENTER);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         topRow.addView(title,new android.widget.LinearLayout.LayoutParams(0,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
         android.widget.TextView badge=new android.widget.TextView(this);
         badge.setText("南信大 · 金智教务");badge.setTextSize(10.5f);
-        badge.setTextColor(0xff758079);
+        badge.setTextColor(0xff62738c);
         topRow.addView(badge,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         bar.addView(topRow);
 
         eduStatus=new android.widget.TextView(this);
-        eduStatus.setTextSize(12);eduStatus.setTextColor(0xff66736c);
+        eduStatus.setTextSize(12);eduStatus.setTextColor(0xff62738c);
         eduStatus.setLineSpacing(2*dp,1.0f);
         eduStatus.setPadding(2*dp,7*dp,2*dp,0);
-        eduStatus.setText("登录教务后打开「我的课表」，再点底部「一键导入当前课表」");
+        eduStatus.setText(loginOnly
+            ?"登录学校统一身份认证后会自动进入教务，登录完成点下方按钮返回应用"
+            :"登录教务后打开「我的课表」，再点底部「一键导入当前课表」");
         bar.addView(eduStatus);
         eduRoot.addView(bar);
 
@@ -276,7 +235,6 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(eduWeb,true);
-        eduWeb.addJavascriptInterface(new SgBridge(),"NativeBridge");
         eduWeb.setDownloadListener((url,ua,contentDisposition,mimetype,length)->doDownload(url,contentDisposition,mimetype,null));
         eduWeb.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
@@ -287,13 +245,29 @@ public class MainActivity extends Activity {
                 }
                 external(u);return true;
             }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap favicon){
+                if(eduWeb!=v)return;
+                // 只在教务域名页面暴露原生桥，统一身份认证等其它页面不挂 NativeBridge。
+                if(isJwxtHost(url))v.addJavascriptInterface(sgBridge,"NativeBridge");
+                else v.removeJavascriptInterface("NativeBridge");
+            }
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
                 if(req.isForMainFrame())Toast.makeText(MainActivity.this,"网页加载异常（错误码 "+error.getErrorCode()+"）",0).show();
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(eduWeb!=v)return;
                 // 只注入桥接垫片，不自动运行脚本；等用户登录并打开课表后点按钮。
-                v.evaluateJavascript(SHIM_JS,null);
+                if(isJwxtHost(url)){
+                    v.addJavascriptInterface(sgBridge,"NativeBridge");
+                    v.evaluateJavascript(SHIM_JS,null);
+                }
+            }
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                if(eduWeb==v){
+                    Toast.makeText(MainActivity.this,"教务页面异常，已关闭，请重试",Toast.LENGTH_SHORT).show();
+                    closeEdu("教务页面异常，已关闭，请重试");
+                }
+                return true;
             }
         });
         eduRoot.addView(eduWeb,new android.widget.LinearLayout.LayoutParams(
@@ -302,21 +276,22 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout bottom=new android.widget.LinearLayout(this);
         bottom.setOrientation(android.widget.LinearLayout.VERTICAL);
         bottom.setPadding(12*dp,9*dp,12*dp,12*dp);
-        bottom.setBackgroundColor(0xfffffdf7);
+        bottom.setBackgroundColor(0xfffcfdff);
         android.widget.TextView tip=new android.widget.TextView(this);
-        tip.setText("在教务网页登录并打开课表后，再点下方按钮");tip.setTextSize(11.5f);tip.setTextColor(0xff758079);
+        tip.setText(loginOnly?"登录成功后会自动跳回教务页面，完成后点下方按钮返回":"在教务网页登录并打开课表后，再点下方按钮");
+        tip.setTextSize(11.5f);tip.setTextColor(0xff62738c);
         tip.setPadding(2*dp,0,2*dp,7*dp);
         bottom.addView(tip,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
         android.widget.Button runBtn=new android.widget.Button(this);
-        runBtn.setText("一键导入当前课表");runBtn.setTextSize(15);runBtn.setAllCaps(false);
-        runBtn.setTextColor(0xfffffaf0);
+        runBtn.setText(loginOnly?"完成，返回应用":"一键导入当前课表");runBtn.setTextSize(15);runBtn.setAllCaps(false);
+        runBtn.setTextColor(0xffffffff);
         runBtn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        runBtn.setBackground(roundBg(0xff17624e,14*dp));
+        runBtn.setBackground(roundBg(0xff1464d8,14*dp));
         runBtn.setPadding(14*dp,11*dp,14*dp,12*dp);
         runBtn.setMinHeight(0);runBtn.setMinimumHeight(0);runBtn.setMinWidth(0);runBtn.setMinimumWidth(0);
-        runBtn.setOnClickListener(v->runEduScript());
+        runBtn.setOnClickListener(v->{ if(loginOnly)closeEdu(null); else runEduScript(); });
         bottom.addView(runBtn,new android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -330,13 +305,21 @@ public class MainActivity extends Activity {
         eduWeb.loadUrl("https://jwxt.nuist.edu.cn/");
     }
     private void closeEdu(String message){
+        boolean wasLoginOnly=eduLoginOnly;
+        eduLoginOnly=false;
         if(eduRoot!=null)container.removeView(eduRoot);
         if(eduWeb!=null){eduWeb.stopLoading();eduWeb.destroy();}
         eduWeb=null;eduRoot=null;
+        try{CookieManager.getInstance().flush();}catch(Exception ignored){}
         if(message!=null&&!message.isEmpty()){
             eduError=message;
             final String m=message;
             if(web!=null)web.evaluateJavascript("window.__onEduError&&window.__onEduError("+JSONObject.quote(m)+")",null);
+        }
+        // 登录窗口关闭后通知页面自动重试查询（成功点「完成，返回应用」或登录后返回都算）。
+        if(wasLoginOnly&&web!=null){
+            final boolean ok=(message==null||message.isEmpty());
+            web.evaluateJavascript("window.__eduLoginClosed&&window.__eduLoginClosed("+(ok?"true":"false")+")",null);
         }
     }
     private static final String AUTH_PAGE_FIX_JS =
@@ -363,7 +346,7 @@ public class MainActivity extends Activity {
     }
     private void openSite(final String rawUrl,String title){
         Uri u=Uri.parse(rawUrl==null?"":rawUrl);
-        if(!isSafeWebUri(u)){
+        if(!isSafeWebUri(u)||!allowedSiteHost(u.getHost())){
             external(u);return;
         }
         if(siteRoot!=null&&siteWeb!=null){
@@ -377,15 +360,15 @@ public class MainActivity extends Activity {
         applyBars(barsDark,true);
         final boolean dark=barsDark;
         final int dp=(int)(getResources().getDisplayMetrics().density+0.5f);
-        final int barBg=dark?0xff18211d:0xfffffdf7;
-        final int ink=dark?0xfff1f4ec:0xff17231f;
-        final int muted=dark?0xff9ba9a1:0xff758079;
-        final int pillBg=dark?0xff203a31:0xffe3efe9;
-        final int pillInk=dark?0xff94e1c6:0xff17624e;
+        final int barBg=dark?0xff12223c:0xfffcfdff;
+        final int ink=dark?0xffecf3ff:0xff132238;
+        final int muted=dark?0xff91a6c7:0xff62738c;
+        final int pillBg=dark?0xff1a3866:0xffe2edff;
+        final int pillInk=dark?0xff94e1c6:0xff1464d8;
         siteCurrentUrl=rawUrl;
 
         siteRoot=new android.widget.FrameLayout(this);
-        siteRoot.setBackgroundColor(dark?0xff141a17:0xffffffff);
+        siteRoot.setBackgroundColor(dark?0xff0d1d36:0xffffffff);
         android.widget.LinearLayout col=new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
 
@@ -415,7 +398,7 @@ public class MainActivity extends Activity {
         titles.addView(siteSubView);
         bar.addView(titles,new android.widget.LinearLayout.LayoutParams(0,android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,1));
 
-        android.widget.Button refreshBtn=siteButton("刷新",dark?0xff222e29:0xfff4efe4,ink,dp);
+        android.widget.Button refreshBtn=siteButton("刷新",dark?0xff182b49:0xffeef4fc,ink,dp);
         refreshBtn.setPadding(8*dp,0,8*dp,0);
         refreshBtn.setOnClickListener(v->{if(siteWeb!=null){if(siteErrorBar!=null)siteErrorBar.setVisibility(View.GONE);siteWeb.reload();}});
         bar.addView(refreshBtn,new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,36*dp));
@@ -427,7 +410,7 @@ public class MainActivity extends Activity {
         browserLp.setMargins(6*dp,0,0,0);
         bar.addView(browserBtn,browserLp);
 
-        android.widget.Button closeBtn=siteButton("×",dark?0xff222e29:0xfff4efe4,ink,dp);
+        android.widget.Button closeBtn=siteButton("×",dark?0xff182b49:0xffeef4fc,ink,dp);
         closeBtn.setTextSize(17);closeBtn.setContentDescription("关闭官网窗口");
         closeBtn.setPadding(0,0,0,0);
         android.widget.LinearLayout.LayoutParams closeLp=new android.widget.LinearLayout.LayoutParams(34*dp,36*dp);
@@ -440,7 +423,7 @@ public class MainActivity extends Activity {
         siteProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         siteProgress.setMax(100);siteProgress.setProgress(8);
         try{
-            siteProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff1a7f64));
+            siteProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff2f8bf0));
             siteProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x00000000));
         }catch(Exception ignored){}
         siteProgress.setVisibility(View.GONE);
@@ -462,7 +445,7 @@ public class MainActivity extends Activity {
         col.addView(siteErrorBar);
 
         final WebView w=new WebView(this);siteWeb=w;
-        w.setBackgroundColor(dark?0xff141a17:0xffffffff);
+        w.setBackgroundColor(dark?0xff0d1d36:0xffffffff);
         WebSettings ws=w.getSettings();
         ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
@@ -493,6 +476,7 @@ public class MainActivity extends Activity {
                         v.loadUrl(su.toString());
                         return true;
                     }
+                    if(!allowedSiteHost(host)){external(x);return true;}
                     if(isDownloadUrl(x)){doDownload(x.toString(),null,null,null);return true;}
                     siteCurrentUrl=x.toString();return false;
                 }
@@ -520,6 +504,13 @@ public class MainActivity extends Activity {
                     if(siteErrorText!=null)siteErrorText.setText("网页加载异常（错误码 "+error.getErrorCode()+"），可重试或用浏览器打开");
                     if(siteErrorBar!=null)siteErrorBar.setVisibility(View.VISIBLE);
                 }
+            }
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                if(siteWeb==v){
+                    closeSite();
+                    Toast.makeText(MainActivity.this,"网页窗口已关闭，请重试",Toast.LENGTH_SHORT).show();
+                }
+                return true;
             }
         });
         w.setWebChromeClient(new WebChromeClient(){
@@ -646,13 +637,19 @@ public class MainActivity extends Activity {
         java.net.HttpURLConnection c=null;
         try{
             String cur=url;
+            String originHost=Uri.parse(url==null?"":url).getHost();
+            String referer=siteCurrentUrl;
+            String refererHost=referer==null?null:Uri.parse(referer).getHost();
             for(int hop=0;hop<5;hop++){
                 java.net.URL u=new java.net.URL(cur);
                 c=(java.net.HttpURLConnection)u.openConnection();
                 c.setConnectTimeout(12000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);
                 c.setRequestProperty("User-Agent",WebSettings.getDefaultUserAgent(this));
-                if(cookie!=null&&!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
-                if(siteCurrentUrl!=null&&siteCurrentUrl.startsWith("http"))c.setRequestProperty("Referer",siteCurrentUrl);
+                // 仅在同域请求时携带 Cookie / Referer，避免跟随跨域重定向时泄露校内会话。
+                if(cookie!=null&&!cookie.isEmpty()&&originHost!=null&&originHost.equalsIgnoreCase(u.getHost()))
+                    c.setRequestProperty("Cookie",cookie);
+                if(referer!=null&&referer.startsWith("http")&&refererHost!=null&&refererHost.equalsIgnoreCase(u.getHost()))
+                    c.setRequestProperty("Referer",referer);
                 int code=c.getResponseCode();
                 if(code>=300&&code<400){
                     String loc=c.getHeaderField("Location");
@@ -705,10 +702,12 @@ public class MainActivity extends Activity {
     private void applyBars(boolean dark,boolean siteSurface){
         barsDark=dark;
         if(container==null)return;
-        int bg=dark?0xff101512:0xfff4f0e6;
-        if(lastContainerBg!=bg){container.setBackgroundColor(bg);lastContainerBg=bg;}
+        int bg=dark?0xff0a1424:0xffeef3fa;
+        int statusColor=siteSurface?(dark?0xff12223c:0xfffcfdff):bg;
+        // Android 15+ 强制全面屏后 setStatusBarColor 不再生效，系统栏区域露出的是容器背景色。
+        int containerBg=siteSurface?statusColor:bg;
+        if(lastContainerBg!=containerBg){container.setBackgroundColor(containerBg);lastContainerBg=containerBg;}
         Window win=getWindow();
-        int statusColor=siteSurface?(dark?0xff18211d:0xfffffdf7):bg;
         if(win.getStatusBarColor()!=statusColor)win.setStatusBarColor(statusColor);
         if(win.getNavigationBarColor()!=bg)win.setNavigationBarColor(bg);
         int lightMask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -726,7 +725,7 @@ public class MainActivity extends Activity {
         if(intent==null)return;
         String route=intent.getStringExtra("route");
         if(route==null||route.length()>300)return;
-        if(route.startsWith("schedule:")||route.startsWith("panel:")||route.startsWith("parcel:")||route.startsWith("notice:")){
+        if(route.startsWith("schedule:")||route.startsWith("panel:")||route.startsWith("parcel:")||route.startsWith("notice:")||route.startsWith("tab:")){
             pendingRoute.set(route);
             intent.removeExtra("route");
         }
@@ -783,6 +782,67 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setSystemBars(final boolean dark){
             runOnUiThread(()->applyBars(dark,siteRoot!=null));
         }
+        /** 同步桌面小组件（下一节课 / 今日课表）：json = {label,title,sub,dateLabel,today:[{t,n,r}]}。 */
+        @JavascriptInterface public void updateWidget(String json){
+            if(json==null||json.length()>4000)return;
+            try{
+                JSONObject o=new JSONObject(json);
+                NextClassWidgetProvider.push(MainActivity.this,o.toString());
+            }catch(Exception ignored){}
+        }
+        /** 精确闹钟状态（Android 12+ 需要用户在系统设置中允许）。 */
+        @JavascriptInterface public boolean exactAlarmStatus(){
+            if(Build.VERSION.SDK_INT<31)return true;
+            try{
+                AlarmManager am=getSystemService(AlarmManager.class);
+                return am!=null&&am.canScheduleExactAlarms();
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public void requestExactAlarm(){
+            if(Build.VERSION.SDK_INT<31)return;
+            runOnUiThread(()->{
+                try{
+                    startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));
+                }catch(Exception ignored){}
+            });
+        }
+        @JavascriptInterface public void openNotifySettings(){
+            runOnUiThread(()->{
+                try{
+                    Intent intent=new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName());
+                    startActivity(intent);
+                }catch(Exception ignored){
+                    try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}catch(Exception ignored2){}
+                }
+            });
+        }
+        @JavascriptInterface public void setWatchCheck(boolean enabled,String keywordsJson){
+            if(keywordsJson==null||keywordsJson.length()>600)keywordsJson="[]";
+            NoticeWatch.configure(MainActivity.this,enabled,keywordsJson);
+        }
+        /** 更新动态快捷方式「下一节课」（长按图标直达课表）。 */
+        @JavascriptInterface public void updateShortcut(String label,String route){
+            try{
+                ShortcutManager sm=getSystemService(ShortcutManager.class);
+                if(sm==null||sm.getMaxShortcutCountPerActivity()<=0)return;
+                String shortLabel=label==null?"课表":label.trim();
+                if(shortLabel.isEmpty())shortLabel="课表";
+                if(shortLabel.length()>10)shortLabel=shortLabel.substring(0,10);
+                String dest=(route!=null&&route.matches("(tab|schedule|panel|parcel|notice):[A-Za-z0-9:_%-]{1,120}"))?route:"tab:schedule";
+                Intent open=new Intent(MainActivity.this,MainActivity.class)
+                    .setAction("android.intent.action.VIEW")
+                    .putExtra("route",dest);
+                ShortcutInfo info=new ShortcutInfo.Builder(MainActivity.this,"next-class")
+                    .setShortLabel(shortLabel)
+                    .setLongLabel("信大校园 · "+shortLabel)
+                    .setIcon(Icon.createWithResource(MainActivity.this,R.mipmap.ic_launcher))
+                    .setRank(0)
+                    .setIntent(open)
+                    .build();
+                sm.setDynamicShortcuts(java.util.Collections.singletonList(info));
+            }catch(Exception ignored){}
+        }
         @JavascriptInterface public String consumeRoute(){return pendingRoute.getAndSet("");}
         @JavascriptInterface public void shareText(final String title,final String text){
             if(text==null||text.trim().isEmpty()||text.length()>4000)return;
@@ -795,10 +855,43 @@ public class MainActivity extends Activity {
                 }catch(Exception e){Toast.makeText(MainActivity.this,"未找到可分享的应用",0).show();}
             });
         }
+        /** 分享 Canvas 生成的 PNG（dataUrl），写入缓存目录并通过 ShareFileProvider 授权给系统分享目标。 */
+        @JavascriptInterface public boolean shareImage(final String dataUrl, final String filename, final String text){
+            if(dataUrl==null||dataUrl.length()>9000000)return false;
+            final String prefix="data:image/png;base64,";
+            if(!dataUrl.startsWith(prefix))return false;
+            try{
+                byte[] png=android.util.Base64.decode(dataUrl.substring(prefix.length()),android.util.Base64.DEFAULT);
+                if(png==null||png.length==0||png.length>6000000)return false;
+                String safe=(filename==null||filename.trim().isEmpty())?"campus-share.png":filename.replaceAll("[\\\\/:*?\"<>|\\r\\n]","_");
+                if(!safe.toLowerCase(Locale.ROOT).endsWith(".png"))safe=safe+".png";
+                java.io.File dir=new java.io.File(getCacheDir(),"share");
+                if(!dir.exists()&&!dir.mkdirs())return false;
+                java.io.File out=new java.io.File(dir,safe);
+                try(java.io.FileOutputStream fos=new java.io.FileOutputStream(out)){fos.write(png);}
+                final Uri uri=Uri.parse("content://"+ShareFileProvider.AUTHORITY+"/"+Uri.encode(safe));
+                final String shareText=(text==null||text.trim().isEmpty())?"信大校园":(text.length()>200?text.substring(0,200):text);
+                runOnUiThread(()->{
+                    try{
+                        Intent send=new Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM,uri)
+                            .putExtra(Intent.EXTRA_TEXT,shareText)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        send.setClipData(ClipData.newRawUri("课表图片",uri));
+                        startActivity(Intent.createChooser(send,"分享图片"));
+                    }catch(Exception e){Toast.makeText(MainActivity.this,"未找到可分享的应用",0).show();}
+                });
+                return true;
+            }catch(Exception e){return false;}
+        }
         @JavascriptInterface public boolean openSite(String url,String title){
             try{
                 Uri u=Uri.parse(url==null?"":url);
                 if(!isSafeWebUri(u))return false;
+                if(!allowedSiteHost(u.getHost())){
+                    runOnUiThread(()->external(u));
+                    return true;
+                }
                 if(isDownloadUrl(u)){
                     runOnUiThread(()->doDownload(url,null,null,null));
                     return true;
@@ -824,6 +917,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(web!=null)web.evaluateJavascript("window.__nativeFetch&&window.__nativeFetch("+JSONObject.quote(key)+")",null);
                 });
+                // JS 若已超时放弃回取，60 秒后清掉结果，避免 Map 无限增长。
+                new Handler(Looper.getMainLooper()).postDelayed(() -> fetchResults.remove(key), 60000L);
             });
         }
         @JavascriptInterface public String fetchTextResult(String token){
@@ -875,6 +970,27 @@ public class MainActivity extends Activity {
             String out=eduError;eduError="";return out;
         }
         @JavascriptInterface public void eduStart(){runOnUiThread(()->openEdu());}
+        @JavascriptInterface public boolean eduLogin(){runOnUiThread(()->openEdu(true));return true;}
+        /** 异步查询教务成绩 / 考试安排（复用 WebView 登录 Cookie）；结果通过 window.__nativeEduQuery(token) 回调。 */
+        @JavascriptInterface public void eduQuery(final String kind, final String termCode, final String token){
+            if(token==null||token.length()>80)return;
+            if(!"scores".equals(kind)&&!"exams".equals(kind))return;
+            final String key=token;
+            final String term=termCode==null?"":termCode;
+            fetchPool.execute(() -> {
+                String result=EduQuery.fetch(MainActivity.this,kind,term);
+                fetchResults.put(key,result==null?"":result);
+                runOnUiThread(() -> {
+                    if(web!=null)web.evaluateJavascript("window.__nativeEduQuery&&window.__nativeEduQuery("+JSONObject.quote(key)+")",null);
+                });
+                new Handler(Looper.getMainLooper()).postDelayed(() -> fetchResults.remove(key), 60000L);
+            });
+        }
+        @JavascriptInterface public String eduQueryResult(String token){
+            if(token==null||!token.startsWith("q"))return "";
+            String text=fetchResults.remove(token);
+            return text==null?"":text;
+        }
         @JavascriptInterface public void eduClose(){runOnUiThread(()->closeEdu("已取消教务导入"));}
         @JavascriptInterface public String eduResult(){
             String out=eduPending;eduPending="";return out;
@@ -888,6 +1004,7 @@ public class MainActivity extends Activity {
             try{WebStorage.getInstance().deleteAllData();}catch(Exception ignored){}
             try{ParcelListener.reset(MainActivity.this);}catch(Exception ignored){}
             try{ReminderScheduler.clear(MainActivity.this);}catch(Exception ignored){}
+            try{NoticeWatch.configure(MainActivity.this,false,"[]");}catch(Exception ignored){}
             runOnUiThread(()->{
                 try{if(web!=null){web.clearCache(true);web.clearHistory();}}catch(Exception ignored){}
             });
@@ -917,7 +1034,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(MainActivity.this,m,0).show();
                 if(eduStatus!=null){
                     eduStatus.setText(m);
-                    eduStatus.setTextColor(m!=null&&m.startsWith("成功")?0xff17624e:0xff66736c);
+                    eduStatus.setTextColor(m!=null&&m.startsWith("成功")?0xff1464d8:0xff62738c);
                 }
             });
         }
@@ -1074,17 +1191,31 @@ public class MainActivity extends Activity {
         container=new android.widget.FrameLayout(this);
         container.addView(web);
         setContentView(container);
+        Window edgeWindow=getWindow();
+        if(Build.VERSION.SDK_INT>=29){
+            // 关闭系统栏强制对比度遮罩，避免全面屏下浅色页面被自动加上灰底。
+            try{edgeWindow.setStatusBarContrastEnforced(false);}catch(Exception ignored){}
+            try{edgeWindow.setNavigationBarContrastEnforced(false);}catch(Exception ignored){}
+        }
         if(Build.VERSION.SDK_INT>=30){
-            getWindow().setDecorFitsSystemWindows(false);
+            // Android 15/16 起全面屏强制生效：允许延伸到刘海/挖孔区域，统一由下面监听处理系统栏与输入法内边距。
+            try{
+                WindowManager.LayoutParams lp=edgeWindow.getAttributes();
+                lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                edgeWindow.setAttributes(lp);
+            }catch(Exception ignored){}
+            edgeWindow.setDecorFitsSystemWindows(false);
             container.setOnApplyWindowInsetsListener((v,insets)->{
-                android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                v.setPadding(s.left,s.top,s.right,s.bottom);
+                android.graphics.Insets bars=insets.getInsets(
+                    WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
                 return WindowInsets.CONSUMED;
             });
         }
         boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         barsDark=night;
-        web.setBackgroundColor(night?0xff101512:0xfff4f0e6);
+        web.setBackgroundColor(night?0xff0a1424:0xffeef3fa);
         applyBars(night,false);
         captureRouteIntent(getIntent());
         WebSettings s=web.getSettings();
@@ -1124,6 +1255,8 @@ public class MainActivity extends Activity {
                         String ext=path.substring(path.lastIndexOf('.')+1);
                         String type=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                         if(ext.equals("html"))type="text/html";
+                        if(ext.equals("jpg")||ext.equals("jpeg"))type="image/jpeg";
+                        if(ext.equals("png"))type="image/png";
                         if(ext.equals("css"))type="text/css";
                         if(ext.equals("js"))type="application/javascript";
                         if(ext.equals("svg"))type="image/svg+xml";
@@ -1150,7 +1283,7 @@ public class MainActivity extends Activity {
     private void startupProblem(String code){
         if(isFinishing()||isDestroyed())return;
         new AlertDialog.Builder(this).setTitle("信大校园暂时无法打开")
-            .setMessage("请重试，或更新系统 WebView 后再打开。请保留应用数据。\\n"+code)
+            .setMessage("请重试，或更新系统 WebView 后再打开。请保留应用数据。\n"+code)
             .setPositiveButton("重新打开",(dialog, which)->recreate())
             .setNegativeButton("退出",(dialog, which)->finish()).setCancelable(false).show();
     }
@@ -1161,7 +1294,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){
         if(siteWeb!=null){siteBack();return;}
-        if(eduWeb!=null){closeEdu("已取消教务导入");return;}
+        if(eduWeb!=null){closeEdu(eduLoginOnly?null:"已取消教务导入");return;}
         if(web==null){finish();return;}
         web.evaluateJavascript("Boolean(window.goBack&&window.goBack())",v->{if(!"true".equals(v))moveTaskToBack(true);});
     }

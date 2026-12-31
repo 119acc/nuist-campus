@@ -48,7 +48,7 @@ export function LibraryPanel({ ctx }) {
       </div>
       <p className="manageHint">
         开放时间：{LIBRARY_INFO.days} {LIBRARY_INFO.open}–{LIBRARY_INFO.close}
-        ；节假日、临时闭馆以图书馆最新通知为准。
+        ；信息核对日期 {LIBRARY_INFO.verified}，节假日、临时闭馆以图书馆最新通知为准。
       </p>
 
       <div className="sectionMini">
@@ -112,10 +112,18 @@ export function LibraryPanel({ ctx }) {
         <button
           className="soft grow"
           onClick={() =>
+            ctx.openOfficial(LIBRARY_INFO.hoursSource, "图书馆开放时间")
+          }
+        >
+          开放时间
+        </button>
+        <button
+          className="soft grow"
+          onClick={() =>
             ctx.openOfficial(LIBRARY_INFO.rulesSource, "图书馆预约规则")
           }
         >
-          预约规则原文
+          预约规则
         </button>
         <button
           className="soft grow"
@@ -123,11 +131,11 @@ export function LibraryPanel({ ctx }) {
             ctx.openOfficial(LIBRARY_INFO.floorsSource, "图书馆馆藏分布")
           }
         >
-          馆藏分布原文
+          馆藏分布
         </button>
       </div>
       <small className="manageHint">
-        信息来自图书馆官网公开页面；座位预约与入馆以图书馆官方规则为准，本应用不代预约。
+        信息来自图书馆官网公开页面（核对日期 {LIBRARY_INFO.verified}）；座位预约与入馆以图书馆官方规则为准，本应用不代预约。
       </small>
     </>
   );
@@ -402,7 +410,10 @@ export function TransportPanel({ ctx }) {
               </div>
             </details>
           )}
-          <small className="routeNote">{route.note}</small>
+          <small className="routeNote">
+            {route.note}
+            {route.verified ? `（信息核对：${route.verified}）` : ""}
+          </small>
           <button
             className="soft routeSourceBtn"
             onClick={() => ctx.openOfficial(route.source, route.title)}
@@ -568,7 +579,9 @@ export function HealthPanel({ ctx }) {
           学工处信息
         </button>
       </div>
-      <small className="manageHint">{note}</small>
+      <small className="manageHint">
+        {note}（信息核对：{HEALTH_INFO.verified}）
+      </small>
     </>
   );
 }

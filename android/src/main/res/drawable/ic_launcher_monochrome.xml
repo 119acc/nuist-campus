@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 南信大气象楼 3D 主题图标对应的单色剪影：雷达球与轨道环 + 塔楼 + 立体云层 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,36 a11,11 0 0,1 22,0 a11,11 0 0,1 -22,0 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,34 c0,-3 33,-3 33,1 0,3 -33,3 -33,-1 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49,47 h10 v4 h-10 z M51,51 h6 v14 h-6 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,63 h38 v12 h-38 z M26,67 h10 v9 h-10 z M72,67 h10 v9 h-10 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,74 c2,-5 9,-5 12,-2 3,-6 12,-6 16,-2 4,-6 14,-6 18,0 5,-4 13,-2 15,3 3,0 5,2 5,4 h-66 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18,84 c6,-3 10,2 18,0 s12,3 18,0 12,3 18,0 10,2 18,0 v5 c-8,2 -10,-2 -18,0 s-12,-3 -18,0 -12,-3 -18,0 -12,2 -18,0 z" />
+</vector>

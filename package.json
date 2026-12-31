@@ -1,11 +1,11 @@
 {
  "name": "nuist-campus",
- "version": "1.4.3",
+ "version": "1.7.1",
  "private": true,
  "type": "module",
  "scripts": {
   "dev": "vite",
-  "build": "vite build --target chrome66,safari12 && node offline.mjs",
+  "build": "vite build --target chrome73,safari12 && node offline.mjs",
   "preview": "vite preview",
   "test": "node --test tests/*.test.js",
   "android": "powershell -NoProfile -ExecutionPolicy Bypass -File android/build.ps1"

@@ -118,6 +118,21 @@ export function calendarEnd(start, weeks) {
 }
 
 /**
+ * 校历缓存是否需要刷新：
+ * - 缺少学期/周数/休课信息，或距上次同步超过 7 天；
+ * - 学年结束两周后仍停留在旧学年校历（新学年校历可能已发布），且同步已超过 1 天。
+ */
+export function calendarStale(cal, today, now = Date.now()) {
+  if (!cal?.terms?.length || !cal?.counts?.length || !cal?.rest) return true;
+  const age = now - (cal.synced || 0);
+  if (age >= 7 * 86400000) return true;
+  const last = cal.terms.length - 1;
+  const lastEnd = calendarEnd(cal.terms[last], cal.counts[last] || 20);
+  if (today && diff(today, lastEnd) > 14 && age > 86400000) return true;
+  return false;
+}
+
+/**
  * 扫描校历 + 当前日期，提炼首页卡片的重点信息。
  * status: in（教学中）/ break（假期中，等下一学期）/ before（开学前）/ ended（学年结束）。
  */
@@ -227,16 +242,3 @@ export function calendarHeadline(insight) {
       return null;
   }
 }
-export const common = [
-  ["中通快递", "zhongtong"],
-  ["圆通速递", "yuantong"],
-  ["顺丰速运", "shunfeng"],
-  ["申通快递", "shentong"],
-  ["韵达快递", "yunda"],
-  ["京东物流", "jd"],
-  ["邮政快递包裹", "youzhengguonei"],
-  ["EMS", "ems"],
-  ["极兔速递", "jtexpress"],
-  ["德邦快递", "debangkuaidi"],
-  ["菜鸟速递", "danniao"],
-];

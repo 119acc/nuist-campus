@@ -1,8 +1,51 @@
 import { get, set, update, del } from "idb-keyval";
-import { initial } from "./campus";
+import { initial, sanitizeCourse } from "./campus.js";
 const enc = new TextEncoder(),
   dec = new TextDecoder();
 let key;
+
+/** 归一化从本机加密库读出的旧数据：补齐默认字段、清掉类型异常项与不合法的课程记录。 */
+export function normalizeLoaded(parsed) {
+  const data = {
+    ...initial(),
+    ...(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}),
+  };
+  for (const k of [
+    "courses",
+    "parcels",
+    "tasks",
+    "noticeReminders",
+    "history",
+    "savedNotices",
+    "readNotices",
+    "watchKeywords",
+  ]) {
+    if (!Array.isArray(data[k])) data[k] = [];
+  }
+  data.courses = data.courses.map(sanitizeCourse).filter(Boolean);
+  data.parcels = data.parcels.filter((p) => p && typeof p === "object" && p.id != null);
+  data.tasks = data.tasks.filter(
+    (t) => t && typeof t === "object" && Number.isFinite(Number(t.at)),
+  );
+  data.noticeReminders = data.noticeReminders.filter(
+    (r) => r && typeof r === "object" && typeof r.url === "string",
+  );
+  if (!data.uses || typeof data.uses !== "object" || Array.isArray(data.uses)) data.uses = {};
+  if (!data.noticeCache || typeof data.noticeCache !== "object" || Array.isArray(data.noticeCache))
+    data.noticeCache = {};
+  // v1.5 之前的老数据没有 onboarded 字段：已有本地数据的用户直接视为已完成引导，不再弹欢迎页。
+  if (parsed && typeof parsed === "object" && !("onboarded" in parsed)) data.onboarded = true;
+  data.onboarded = !!data.onboarded;
+  data.watchCheck = !!data.watchCheck;
+  // 成绩/考试缓存结构异常时丢弃，避免渲染时迭代到非数组。
+  for (const k of ["eduScores", "eduExams"]) {
+    const c = data[k];
+    if (c != null && (typeof c !== "object" || !Array.isArray(c.rows) || !Number.isFinite(Number(c.at))))
+      data[k] = null;
+  }
+  return data;
+}
+
 export async function load() {
   const candidate = await crypto.subtle.generateKey(
     { name: "AES-GCM", length: 256 },
@@ -19,7 +62,7 @@ export async function load() {
       key,
       record.data,
     );
-    return { ...initial(), ...JSON.parse(dec.decode(json)) };
+    return normalizeLoaded(JSON.parse(dec.decode(json)));
   } catch (e) {
     // 旧版本数据损坏、密钥丢失或格式不兼容时，重置本地缓存，避免应用卡在启动失败页。
     console.warn("本地数据无法读取，已重置", e);

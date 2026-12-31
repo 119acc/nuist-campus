@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="schedule"
+        android:shortcutLongLabel="@string/shortcut_schedule_long"
+        android:shortcutShortLabel="@string/shortcut_schedule">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="life.nuistcampus.app.MainActivity"
+            android:targetPackage="life.nuistcampus.app">
+            <extra
+                android:name="route"
+                android:value="tab:schedule" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="alerts"
+        android:shortcutLongLabel="@string/shortcut_alerts_long"
+        android:shortcutShortLabel="@string/shortcut_alerts">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="life.nuistcampus.app.MainActivity"
+            android:targetPackage="life.nuistcampus.app">
+            <extra
+                android:name="route"
+                android:value="panel:alerts" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="parcels"
+        android:shortcutLongLabel="@string/shortcut_parcels_long"
+        android:shortcutShortLabel="@string/shortcut_parcels">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="life.nuistcampus.app.MainActivity"
+            android:targetPackage="life.nuistcampus.app">
+            <extra
+                android:name="route"
+                android:value="panel:parcels" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="campus"
+        android:shortcutLongLabel="@string/shortcut_campus_long"
+        android:shortcutShortLabel="@string/shortcut_campus">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="life.nuistcampus.app.MainActivity"
+            android:targetPackage="life.nuistcampus.app">
+            <extra
+                android:name="route"
+                android:value="tab:campus" />
+        </intent>
+    </shortcut>
+</shortcuts>

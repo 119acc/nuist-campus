@@ -4,11 +4,11 @@ export const LIBRARY_INFO = {
   open: "08:00",
   close: "22:00",
   days: "周一至周日",
+  verified: "2026-12-30",
   official: "https://lib.nuist.edu.cn/",
   hoursSource: "https://lib.nuist.edu.cn/gy/gybg/kfsj.htm",
   floorsSource: "https://lib.nuist.edu.cn/info/1064/2320.htm",
   rulesSource: "https://lib.nuist.edu.cn/info/1063/4675.htm",
-  icSource: "https://lib.nuist.edu.cn/info/1101/3266.htm",
   floors: [
     {
       floor: "1F",
@@ -86,6 +86,7 @@ export const TRANSPORT_ROUTES = [
     detail:
       "南苑乘车点：龙山北路与永锦路交叉口西侧辅道路口；校本部乘车点：西苑南门西侧。",
     note: "以下时刻来自 2024 年 9 月试运行通知，运行安排可能调整，请以最新官方通知为准。",
+    verified: "2026-12-30",
     source: "https://yjs.nuist.edu.cn/info/1017/3922.htm",
     times: {
       south: ["7:20", "7:30", "7:40", "9:30", "9:40", "9:50", "12:45", "13:10", "13:30", "15:20", "15:40", "18:10", "18:30"],
@@ -100,6 +101,7 @@ export const TRANSPORT_ROUTES = [
     detail:
       "具体发车时间与乘车点以学校信息公告栏「通勤车班次调整」等最新通知为准。",
     note: "可在下方「近期交通通知」直接查看官网最新调整。",
+    verified: "2026-12-30",
     source: "https://bulletin.nuist.edu.cn/",
   },
 ];
@@ -114,6 +116,7 @@ export function filterTrafficNotices(list = []) {
 }
 
 export const HEALTH_INFO = {
+  verified: "2026-12-30",
   clinic: {
     name: "校医院（综合门诊部）",
     place: "中院大学生活动中心对面",
