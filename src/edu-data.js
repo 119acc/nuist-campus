@@ -244,15 +244,15 @@ if (typeof window !== "undefined") {
   };
 }
 
-/** 调用原生教务查询：kind = "scores" | "exams"；返回原始 JSON 字符串。 */
-export function eduQuery(kind, termCode = "") {
+/** 调用原生教务查询：kind = "scores" | "exams" | "classroomBuildings" | "classroomRooms"；返回原始 JSON 字符串。 */
+export function eduQuery(kind, termCode = "", timeoutMs = 25000) {
   const bridge = typeof window !== "undefined" ? window.Connect : null;
   if (!bridge?.eduQuery) return Promise.reject(Error("仅 Android 版支持教务查询"));
   return new Promise((resolve, reject) => {
     const token = "q" + ++seq + "_" + Date.now();
     const timer = setTimeout(() => {
       if (pending.delete(token)) reject(Error("教务查询超时，请检查网络后重试"));
-    }, 25000);
+    }, timeoutMs);
     pending.set(token, { resolve, reject, timer });
     try {
       bridge.eduQuery(kind, termCode || "", token);
@@ -277,4 +277,158 @@ export function eduLogin() {
 export function onEduLoginClosed(fn) {
   loginListeners.add(fn);
   return () => loginListeners.delete(fn);
+}
+
+// —— 空教室查询（教务 kxjas 模块） ——
+
+/** 占用类型代码兜底（接口暂未返回字典时使用）。 */
+export const CLASSROOM_OCCUPATION_NAMES = {
+  "01": "教学",
+  "02": "考试",
+  "03": "调课（待审核）",
+  "04": "借用",
+  "05": "屏蔽",
+  "06": "实验教学",
+  "07": "实验借用",
+};
+
+/** 接口未返回大节定义时的兜底（2026-09 实测时段）。 */
+export const CLASSROOM_PERIOD_FALLBACK = [
+  { start: 1, end: 2, startTime: "08:00", endTime: "09:40" },
+  { start: 3, end: 4, startTime: "10:10", endTime: "11:50" },
+  { start: 5, end: 6, startTime: "13:45", endTime: "15:25" },
+  { start: 7, end: 8, startTime: "15:55", endTime: "17:35" },
+  { start: 9, end: 11, startTime: "18:45", endTime: "21:20" },
+];
+
+/** 教学楼列表：datas.jxlcx.rows → [{code, name}]。 */
+export function parseClassroomBuildings(raw) {
+  const obj = parseEduPayload(raw);
+  const rows = rowsOf(obj, "jxlcx");
+  const out = [];
+  const seen = new Set();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const code = str(row, ["JXLDM", "code"]);
+    const name = str(row, ["JXLMC", "name"]);
+    if (!code || !name || seen.has(code)) continue;
+    seen.add(code);
+    out.push({ code, name });
+  }
+  return out;
+}
+
+/** 大节定义（KSJC/JSJC/KSSJ/JSSJ）→ [{start,end,startTime,endTime}]，无效时回退内置时段。 */
+export function normalizePeriodGroups(rows) {
+  const groups = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const start = parseInt(row?.KSJC, 10);
+    const end = parseInt(row?.JSJC, 10);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || start < 1) continue;
+    const startTime = String(row?.KSSJ ?? "").trim().slice(0, 5);
+    const endTime = String(row?.JSSJ ?? "").trim().slice(0, 5);
+    groups.push({ start, end, startTime, endTime });
+  }
+  if (!groups.length) return CLASSROOM_PERIOD_FALLBACK.map((g) => ({ ...g }));
+  groups.sort((a, b) => a.start - b.start);
+  return groups;
+}
+
+/** 单节占用串（如 "1_01,0_04"）→ 已占用类型代码数组；空/全 0_ 视为空闲。 */
+export function parseRoomOccupation(value) {
+  if (value == null) return [];
+  const text = String(value).trim();
+  if (!text) return [];
+  const out = [];
+  for (const part of text.split(",")) {
+    const s = part.trim();
+    if (s.startsWith("1_")) out.push(s.slice(2));
+  }
+  return out;
+}
+
+function roomFromRow(row, maxPeriod) {
+  const name = String(row?.JASMC ?? "").trim();
+  if (!name) return null;
+  const type = String(row?.JASLXDM_DISPLAY ?? "").trim();
+  const seatsRaw = parseInt(row?.SKZWS, 10);
+  const floorRaw = parseInt(row?.LC, 10);
+  const nameDigit = /\d/.exec(name);
+  const floor = Number.isFinite(floorRaw) ? floorRaw : nameDigit ? parseInt(nameDigit[0], 10) : 0;
+  const zoneMatch = /([A-Za-z])\d/.exec(name);
+  const occupancy = [];
+  for (let p = 1; p <= maxPeriod; p++) occupancy.push(parseRoomOccupation(row?.["JC" + p]));
+  return {
+    name,
+    type,
+    seats: Number.isFinite(seatsRaw) ? seatsRaw : null,
+    floor,
+    zone: zoneMatch ? zoneMatch[1].toUpperCase() : "",
+    occupancy,
+  };
+}
+
+/** 教务给出的房间类型里这些默认不算可自习教室（办公室、休息室）。 */
+export function isNonClassroomType(type) {
+  return /办公室|休息室/.test(String(type || ""));
+}
+
+export function roomIsFree(room, period) {
+  return period >= 1 && period <= room.occupancy.length && room.occupancy[period - 1].length === 0;
+}
+
+export function roomFreeInGroup(room, group) {
+  let free = 0;
+  for (let p = group.start; p <= group.end; p++) if (roomIsFree(room, p)) free++;
+  return free;
+}
+
+/** 原生 classroomRooms 组合响应 → { date, term, week, weekday, groups, rooms }。 */
+export function parseClassroomPayload(payload) {
+  let obj;
+  try {
+    obj = typeof payload === "string" ? JSON.parse(payload) : payload;
+  } catch {
+    const err = Error("空教室查询返回格式异常");
+    err.code = "BAD";
+    throw err;
+  }
+  if (!obj || typeof obj !== "object") {
+    const err = Error("空教室查询返回为空");
+    err.code = "BAD";
+    throw err;
+  }
+  if (obj.error) {
+    const messages = {
+      AUTH: "教务登录已失效，请先登录教务",
+      TIMEOUT: "教务响应超时，请稍后再试",
+      HOLIDAY: "该日期不在校历范围内（可能处于假期）",
+      NOWEEK: "该日期不在教学周内（可能为考试周或假期）",
+      NET: "教务服务暂时无法访问",
+    };
+    const err = Error(messages[obj.error] || "空教室查询失败");
+    err.code = obj.error;
+    err.detail = [obj.error, obj.stage, obj.status ? "HTTP " + obj.status : ""]
+      .filter(Boolean)
+      .join(" · ");
+    throw err;
+  }
+  if (!obj.ok) {
+    const err = Error("空教室查询失败");
+    err.code = "BAD";
+    throw err;
+  }
+  const groups = normalizePeriodGroups(obj.groups);
+  const maxPeriod = groups.reduce((m, g) => Math.max(m, g.end), 0);
+  const rooms = (Array.isArray(obj.rooms) ? obj.rooms : [])
+    .map((row) => roomFromRow(row, maxPeriod))
+    .filter(Boolean);
+  return {
+    date: String(obj.date || ""),
+    term: String(obj.term || ""),
+    week: Number(obj.week) || 0,
+    weekday: Number(obj.weekday) || 0,
+    groups,
+    rooms,
+  };
 }

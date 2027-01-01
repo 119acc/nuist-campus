@@ -41,6 +41,9 @@ import {
   List,
   CalendarClock,
   AlarmClockCheck,
+  DoorOpen,
+  MapPin,
+  RefreshCw,
 } from "lucide-react";
 import {
   campus,
@@ -737,8 +740,10 @@ export function Profile({ ctx }) {
       <div className="card">
         {[
           ["guide", "学业办事指南", "选课、缓考、成绩单、学生证等官方流程", BookOpen],
-          ["scores", "成绩查询", "教务成绩、学分与加权绩点", GraduationCap],
-          ["exams", "考试安排", "已排考试时间、考场与提醒", CalendarClock],
+          ["scores", "成绩查询", "教务成绩、学期筛选与绩点趋势", GraduationCap],
+          ["exams", "考试安排", "已排考试时间、考场、提醒与 .ics 导出", CalendarClock],
+          ["empty", "空教室查询", "按教学楼、日期与大节查找空闲教室", DoorOpen],
+          ["places", "校园常用地点", "图书馆、校医院、教学楼与官方地图", MapPin],
           ["transport", "校园交通", "南苑 / 金牛湖通勤与交通调整通知", Compass],
           ["health", "校医院与心理支持", "就医路线、心理中心与应急电话", ShieldCheck],
         ].map(([k, s, d, Icon]) => (
@@ -934,6 +939,26 @@ export function SettingsPanel({ ctx }) {
           <Info size={18} />
           <span className="grow">数据来源与关于</span>
           <small>v{APP_VERSION}</small>
+          <ChevronRight size={16} />
+        </button>
+        <button
+          className="line"
+          onClick={() => {
+            const url = "https://github.com/119acc/nuist-campus/releases/latest";
+            try {
+              if (window.Connect?.openSite) {
+                window.Connect.openSite(url, "检查更新");
+                return;
+              }
+            } catch {}
+            window.open(url, "_blank", "noopener");
+          }}
+        >
+          <RefreshCw size={18} />
+          <span className="grow">
+            检查更新
+            <small>在 GitHub Releases 查看最新版本与安装包</small>
+          </span>
           <ChevronRight size={16} />
         </button>
       </div>

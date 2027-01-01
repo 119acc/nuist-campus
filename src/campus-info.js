@@ -162,3 +162,54 @@ export const HEALTH_INFO = {
   note: "定位、电话与路线来自学校官网公开信息，可能调整；紧急情况请优先拨打 120 / 110。",
   source: "https://gjy.nuist.edu.cn/jyxx/main.htm",
 };
+
+/** 校园常用地点速查（静态公开信息，点击用学校官网或官方校园地图打开，不抓取地图瓦片）。 */
+export const CAMPUS_PLACES = [
+  {
+    id: "library",
+    name: "图书馆",
+    tag: "学习 · 借阅 · 自习",
+    place: "图书馆主馆（开放时间 08:00–22:00）",
+    detail:
+      "1F 总服务台与电子阅览室，2F–5F 各科借阅处，6F 自科阅览室与过刊，7F 社科阅览室；选座与开馆细节见馆内说明。",
+    links: [
+      { label: "图书馆官网", url: "https://lib.nuist.edu.cn/" },
+      { label: "校园地图", url: "https://map.nuist.edu.cn/" },
+    ],
+  },
+  {
+    id: "clinic",
+    name: "校医院（综合门诊部）",
+    tag: "就医 · 门诊",
+    place: "中院大学生活动中心对面",
+    detail: "门诊时间、值班安排以学校最新公布为准；校外就医可参考「校医院与心理支持」中的路线与应急电话。",
+    links: [
+      { label: "就医指南", url: "https://gjy.nuist.edu.cn/jyxx/main.htm" },
+      { label: "校园地图", url: "https://map.nuist.edu.cn/" },
+    ],
+  },
+  {
+    id: "counsel",
+    name: "学生心理健康教育中心",
+    tag: "心理支持",
+    place: "风云剧场二楼辅楼（N201 / N202）· 大学生活动中心（208 / 209）",
+    detail: "预约与咨询电话：025-58731377、025-58235877；学习、人际或情绪压力都可以主动求助。",
+    links: [{ label: "学工处页面", url: "https://xgc.nuist.edu.cn/427/listm.psp" }],
+  },
+  {
+    id: "teach",
+    name: "公共教学楼",
+    tag: "上课 · 自习",
+    place: "文德楼、明德楼等（具体教室以课表和教务为准）",
+    detail: "找自习教室可返回「校园助手 → 空教室查询」，按教学楼、日期和大节查看空闲教室；临时调课或借用可能变动。",
+    links: [{ label: "校园地图", url: "https://map.nuist.edu.cn/" }],
+  },
+  {
+    id: "map",
+    name: "校园地图（官方）",
+    tag: "定位 · 楼宇导航",
+    place: "南京信息工程大学官方校园地图",
+    detail: "在官方地图中查看校内楼宇、道路与地点位置；本应用不内置地图瓦片，也不采集定位数据。",
+    links: [{ label: "打开校园地图", url: "https://map.nuist.edu.cn/" }],
+  },
+];

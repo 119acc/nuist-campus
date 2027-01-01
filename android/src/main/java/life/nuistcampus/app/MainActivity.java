@@ -784,7 +784,7 @@ public class MainActivity extends Activity {
         }
         /** 同步桌面小组件（下一节课 / 今日课表）：json = {label,title,sub,dateLabel,today:[{t,n,r}]}。 */
         @JavascriptInterface public void updateWidget(String json){
-            if(json==null||json.length()>4000)return;
+            if(json==null||json.length()>160000)return;
             try{
                 JSONObject o=new JSONObject(json);
                 NextClassWidgetProvider.push(MainActivity.this,o.toString());
@@ -974,7 +974,7 @@ public class MainActivity extends Activity {
         /** 异步查询教务成绩 / 考试安排（复用 WebView 登录 Cookie）；结果通过 window.__nativeEduQuery(token) 回调。 */
         @JavascriptInterface public void eduQuery(final String kind, final String termCode, final String token){
             if(token==null||token.length()>80)return;
-            if(!"scores".equals(kind)&&!"exams".equals(kind))return;
+            if(!"scores".equals(kind)&&!"exams".equals(kind)&&!"classroomBuildings".equals(kind)&&!"classroomRooms".equals(kind))return;
             final String key=token;
             final String term=termCode==null?"":termCode;
             fetchPool.execute(() -> {

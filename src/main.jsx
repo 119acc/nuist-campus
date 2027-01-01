@@ -6,6 +6,7 @@ import { mergeParcels } from "./free";
 import { activeTerm, calendarStale, skipRestDays } from "./api-model";
 import { load, save } from "./store";
 import { id, schedule, termFor, dateKey, md, wd, add } from "./campus";
+import { buildWidgetTimeline } from "./widget-timeline.js";
 import { reminders, alarmWindow, hasDue, overdueAlarms, permission, alertNow } from "./reminders";
 import { lifeApps, launchLifeApp, installedLifePackages } from "./adapters";
 import { fetchNotices } from "./official";
@@ -48,6 +49,8 @@ const titles = {
   confirm: "确认操作",
   scores: "成绩查询",
   exams: "考试安排",
+  empty: "空教室查询",
+  places: "校园常用地点",
   onboard: "欢迎使用",
 };
 
@@ -577,68 +580,40 @@ function App({ seed }) {
       return { ...d, ackAlarmsAt: latest };
     });
   }, [top?.kind, now]);
-  // 桌面小组件：同步「正在上 / 下一节课」摘要。
+  // 桌面小组件：推送未来 7 天的状态时间线，原生按当前时间选取并在切换点自动刷新。
   useEffect(() => {
     const bridge = window.Connect;
     if (!bridge?.updateWidget) return;
-    const current = classes.find((c) => c.at <= now && now < c.until);
-    const next = classes.find((c) => c.at > now);
-    let label = "下一节课";
-    let title = "信大校园";
-    let sub = "打开 App 同步下一节课";
-    if (current) {
-      label = "正在上课";
-      title = current.name;
-      sub =
-        current.start +
-        "-" +
-        current.end +
-        (current.room ? " · " + current.room : "");
-    } else if (next) {
-      const whenDay = next.on === today ? "今天" : next.on === add(today, 1) ? "明天" : md(next.on);
-      title = next.name;
-      sub = whenDay + " " + next.start + " · " + (next.room || "地点待定");
-    } else if (data.courses.length) {
-      label = "课表";
-      title = "暂无后续课程";
-      sub = "点按打开课表";
-    } else {
-      label = "课表";
-      title = "还没有课表";
-      sub = "点按导入课表";
-    }
-    const payload = JSON.stringify({
-      label,
-      title,
-      sub,
-      dateLabel: md(today) + " " + wd(today),
-      today: classes
-        .filter((c) => c.on === today)
-        .slice(0, 4)
-        .map((c) => ({
-          t: c.start + "-" + c.end,
-          n: c.name,
-          r: c.room || "",
-        })),
+    const timeline = buildWidgetTimeline({
+      courses: data.courses,
+      classes,
+      now: Date.now(),
     });
+    const payload = JSON.stringify({ timeline });
     if (payload === lastWidget.current) return;
     lastWidget.current = payload;
     try {
       bridge.updateWidget(payload);
     } catch {}
-    // 动态快捷方式：长按图标直接进课表
-    try {
-      const short = current
-        ? "正在上课"
-        : next
-          ? "下一节 " + String(next.name || "").slice(0, 6)
-          : "课表";
-      if (short !== lastShortcut.current && bridge.updateShortcut) {
-        lastShortcut.current = short;
+  }, [classes, data.courses, today]);
+  // 动态快捷方式：长按图标直接进课表（随当前时间更新标签）。
+  useEffect(() => {
+    const bridge = window.Connect;
+    if (!bridge?.updateShortcut) return;
+    const current = classes.find((c) => c.at <= now && now < c.until);
+    const next = classes.find((c) => c.at > now);
+    const short = current
+      ? "正在上课"
+      : next
+        ? "下一节 " + String(next.name || "").slice(0, 6)
+        : "课表";
+    if (short !== lastShortcut.current) {
+      lastShortcut.current = short;
+      try {
         bridge.updateShortcut(short, "tab:schedule");
-      }
-    } catch {}
-  }, [now, classes, data.courses, today]);
+      } catch {}
+    }
+  }, [now, classes]);
   // 关注词后台检查：开启后由原生定时抓取公告栏并在命中时本地通知（无关注词时不排程）。
   useEffect(() => {
     const words = Array.isArray(data.watchKeywords) ? data.watchKeywords : [];

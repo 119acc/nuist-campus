@@ -18,6 +18,8 @@ import { courseColorIndex } from "./colors";
 import { erase } from "./store";
 import { Head, Recent, ParcelsPanel, SettingsPanel } from "./pages";
 import { ScoresPanel, ExamsPanel } from "./EduPanels.jsx";
+import { ClassroomsPanel } from "./ClassroomsPanel.jsx";
+import { PlacesPanel } from "./PlacesPanel.jsx";
 import { buildCourseCard, shareCardCanvas } from "./shareCard.js";
 
 function ManagePanel({ ctx }) {
@@ -799,6 +801,10 @@ function Panel({ ctx, kind, x }) {
       return <ScoresPanel ctx={ctx} />;
     case "exams":
       return <ExamsPanel ctx={ctx} />;
+    case "empty":
+      return <ClassroomsPanel ctx={ctx} />;
+    case "places":
+      return <PlacesPanel ctx={ctx} />;
     case "onboard":
       return (
         <div className="onboardCard">

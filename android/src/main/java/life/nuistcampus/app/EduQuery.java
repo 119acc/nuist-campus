@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -54,12 +55,273 @@ final class EduQuery {
             query = BASE + "/jwapp/sys/studentWdksapApp/WdksapController/cxxsksap.do";
             String param = "{\"XNXQDM\":\"" + code + "\",\"*order\":\"-KSRQ,-KSSJMS\"}";
             body = "requestParamStr=" + enc(param);
+        } else if ("classroomBuildings".equals(kind)) {
+            index = BASE + "/jwapp/sys/kxjas/*default/index.do?EMAP_LANG=zh";
+            query = BASE + "/jwapp/sys/kxjas/modules/kxjas/jxlcx.do";
+            body = "XXXQDM=01&*order=" + enc("+PX,+JXLDM");
+        } else if ("classroomRooms".equals(kind)) {
+            return fetchClassroomRooms(termCode == null ? "" : termCode.trim());
         } else {
             return error("BAD", "kind", 0);
         }
         String cookie = collectCookies(index, query);
         if (cookie.isEmpty()) return error("AUTH", "cookie", 0);
         return request(cookie, index, query, body);
+    }
+
+    private static final class Step {
+        String jar = "";
+        String text = "";
+        String err = null;
+    }
+
+    private static String stageOf(String url) {
+        int i = url.indexOf("/modules/");
+        String s = i >= 0 ? url.substring(i + 9) : url;
+        int q = s.indexOf('?');
+        if (q >= 0) s = s.substring(0, q);
+        int slash = s.indexOf('/');
+        if (slash >= 0 && !s.startsWith("kxj")) s = s.substring(slash + 1);
+        return "kxjas." + s;
+    }
+
+    /** 访问应用首页建立 EMAP 应用会话（仅教务域名内跳转，逐跳合并 Cookie）。 */
+    private static Step establishIndex(String jar, String indexUrl) {
+        Step s = new Step();
+        s.jar = jar;
+        String current = indexUrl;
+        try {
+            for (int hop = 0; hop < 5; hop++) {
+                HttpURLConnection idx = open(current, s.jar, null, "GET", null, false);
+                int st;
+                String location;
+                try {
+                    st = idx.getResponseCode();
+                    s.jar = mergeSetCookies(s.jar, idx);
+                    location = idx.getHeaderField("Location");
+                } finally {
+                    idx.disconnect();
+                }
+                if (st == 401 || st == 403) {
+                    s.err = error("AUTH", "index", st);
+                    return s;
+                }
+                if (st >= 300 && st < 400) {
+                    if (location == null || location.isEmpty()) {
+                        s.err = error("BAD", "index_redirect", st);
+                        return s;
+                    }
+                    URL next = new URL(new URL(current), location);
+                    String host = next.getHost() == null ? "" : next.getHost().toLowerCase(Locale.ROOT);
+                    String path = next.getPath() == null ? "" : next.getPath().toLowerCase(Locale.ROOT);
+                    if (path.contains("authserver/login") || host.startsWith("authserver.")) {
+                        s.err = error("AUTH", "index", st);
+                        return s;
+                    }
+                    if (!host.equals(HOST)
+                        || !("https".equalsIgnoreCase(next.getProtocol())
+                            || "http".equalsIgnoreCase(next.getProtocol()))) {
+                        s.err = error("NET", "index_redirect", st);
+                        return s;
+                    }
+                    current = next.toString();
+                    continue;
+                }
+                if (st < 200 || st >= 300) {
+                    s.err = error("NET", "index", st);
+                    return s;
+                }
+                return s;
+            }
+            s.err = error("NET", "index_loop", 0);
+            return s;
+        } catch (java.net.SocketTimeoutException e) {
+            s.err = error("TIMEOUT", "index", 0);
+            return s;
+        } catch (Exception e) {
+            s.err = error("NET", "index", 0);
+            return s;
+        }
+    }
+
+    /** 向 kxjas 模块 POST 一个表单请求，返回合并后的 Cookie 和 JSON 文本或错误。 */
+    private static Step postJson(String jar, String indexUrl, String url, String body) {
+        Step s = new Step();
+        s.jar = jar;
+        String stage = stageOf(url);
+        try {
+            HttpURLConnection c = open(url, jar, indexUrl, "POST", body, true);
+            try {
+                int st = c.getResponseCode();
+                s.jar = mergeSetCookies(jar, c);
+                if (st == 401 || st == 403 || (st >= 300 && st < 400)) {
+                    s.err = error("AUTH", stage, st);
+                    return s;
+                }
+                if (st < 200 || st >= 300) {
+                    s.err = error("NET", stage, st);
+                    return s;
+                }
+                String text = read(c, 3000000);
+                if (text == null) {
+                    s.err = error("BAD", stage, st);
+                    return s;
+                }
+                String t = text.trim();
+                if (!t.startsWith("{")) {
+                    String lower = t.toLowerCase(Locale.ROOT);
+                    boolean login = lower.contains("casloginform")
+                        || lower.contains("authserver/login")
+                        || lower.contains("<html")
+                        || lower.contains("<!doctype");
+                    s.err = error(login ? "AUTH" : "BAD", stage, st);
+                    return s;
+                }
+                JSONObject o;
+                try {
+                    o = new JSONObject(t);
+                } catch (Exception e) {
+                    s.err = error("BAD", stage, st);
+                    return s;
+                }
+                if (o.has("error")) {
+                    s.err = error(o.optString("error", "BAD"), stage, st);
+                    return s;
+                }
+                if (o.has("code") && !"0".equals(o.optString("code", "0"))) {
+                    s.err = error("BAD", stage, 0);
+                    return s;
+                }
+                s.text = t;
+                return s;
+            } finally {
+                c.disconnect();
+            }
+        } catch (java.net.SocketTimeoutException e) {
+            s.err = error("TIMEOUT", stage, 0);
+            return s;
+        } catch (Exception e) {
+            s.err = error("NET", stage, 0);
+            return s;
+        }
+    }
+
+    private static JSONObject dataNode(JSONObject root, String key) {
+        JSONObject datas = root.optJSONObject("datas");
+        return datas == null ? null : datas.optJSONObject(key);
+    }
+
+    private static JSONArray dataRows(JSONObject root, String key) {
+        JSONObject node = dataNode(root, key);
+        if (node == null) return new JSONArray();
+        JSONArray rows = node.optJSONArray("rows");
+        return rows == null ? new JSONArray() : rows;
+    }
+
+    private static int asInt(Object v, int fallback) {
+        if (v == null) return fallback;
+        if (v instanceof Number) return ((Number) v).intValue();
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    /**
+     * 空教室查询（kxjas 模块）：一次调用依次取学期/周次/大节/教室占用。
+     * arg = "YYYY-MM-DD|教学楼代码"。
+     */
+    private static String fetchClassroomRooms(String arg) {
+        String[] parts = arg.split("\\|", 2);
+        if (parts.length != 2) return error("BAD", "arg", 0);
+        String date = parts[0].trim();
+        String building = parts[1].trim();
+        if (!date.matches("\\d{4}-\\d{2}-\\d{2}") || !building.matches("[A-Za-z0-9_-]{1,32}")) {
+            return error("BAD", "arg", 0);
+        }
+        String index = BASE + "/jwapp/sys/kxjas/*default/index.do?EMAP_LANG=zh";
+        String mod = BASE + "/jwapp/sys/kxjas/modules/kxjas/";
+        String cookie = collectCookies(index, mod + "cxjsqk.do");
+        if (cookie.isEmpty()) return error("AUTH", "cookie", 0);
+        Step idx = establishIndex(cookie, index);
+        if (idx.err != null) return idx.err;
+        String jar = idx.jar;
+
+        // 1) 日期 → 学期代码
+        Step t1 = postJson(jar, index, mod + "gjrqcxdyxnxq.do", "KSRQ=" + date + "&JSRQ=" + date);
+        if (t1.err != null) return t1.err;
+        jar = t1.jar;
+        String term = "";
+        try {
+            JSONArray r1 = dataRows(new JSONObject(t1.text), "gjrqcxdyxnxq");
+            if (r1.length() > 0) term = r1.optJSONObject(0) == null ? "" : r1.optJSONObject(0).optString("XQ", "").trim();
+        } catch (Exception ignored) {}
+        if (term.isEmpty()) return error("HOLIDAY", "kxjas.calendar", 0);
+        if (!term.matches("\\d{4}-\\d{4}-[12]")) return error("BAD", "kxjas.term", 0);
+        String[] tp = term.split("-");
+        String xn = tp[0] + "-" + tp[1];
+        String xq = tp[2];
+
+        // 2) 日期 + 学期 → 教学周、星期
+        Step t2 = postJson(jar, index, mod + "rqzhzcjc.do", "RQ=" + date + "&XN=" + enc(xn) + "&XQ=" + enc(xq));
+        if (t2.err != null) return t2.err;
+        jar = t2.jar;
+        int week = 0;
+        int weekday = 0;
+        try {
+            JSONObject j2 = new JSONObject(t2.text);
+            JSONObject pos = null;
+            JSONArray r2 = dataRows(j2, "rqzhzcjc");
+            if (r2.length() > 0) pos = r2.optJSONObject(0);
+            if (pos == null) pos = dataNode(j2, "rqzhzcjc");
+            if (pos != null) {
+                week = asInt(pos.opt("ZC"), 0);
+                weekday = asInt(pos.opt("XQJ"), 0);
+            }
+        } catch (Exception ignored) {}
+        if (week <= 0 || weekday < 1 || weekday > 7) return error("NOWEEK", "kxjas.week", 0);
+
+        // 3) 大节定义（失败时由前端回退内置时段）
+        JSONArray groups = new JSONArray();
+        Step t3 = postJson(jar, index, mod + "cxjcqk.do", "XNXQDM=" + enc(term));
+        if (t3.err != null) {
+            if (t3.err.contains("\"AUTH\"")) return t3.err;
+        } else {
+            jar = t3.jar;
+            try {
+                groups = dataRows(new JSONObject(t3.text), "cxjcqk");
+            } catch (Exception ignored) {}
+        }
+
+        // 4) 某天某教学楼教室占用
+        String querySetting = "[{\"name\":\"JXLDM\",\"caption\":\"教学楼代码\",\"builder\":\"equal\",\"linkOpt\":\"AND\",\"value\":\"" + building + "\"}]";
+        String body = "XNXQDM=" + enc(term)
+            + "&ZC=" + week
+            + "&XQ=" + weekday
+            + "&RQ=" + enc(date)
+            + "&querySetting=" + enc(querySetting)
+            + "&*order=" + enc("+LC,+JASMC")
+            + "&pageSize=1000&pageNumber=1";
+        Step t4 = postJson(jar, index, mod + "cxjsqk.do", body);
+        if (t4.err != null) return t4.err;
+        JSONArray rooms = new JSONArray();
+        try {
+            rooms = dataRows(new JSONObject(t4.text), "cxjsqk");
+        } catch (Exception ignored) {}
+        try {
+            JSONObject out = new JSONObject();
+            out.put("ok", true);
+            out.put("date", date);
+            out.put("term", term);
+            out.put("week", week);
+            out.put("weekday", weekday);
+            out.put("groups", groups);
+            out.put("rooms", rooms);
+            return out.toString();
+        } catch (Exception e) {
+            return error("BAD", "kxjas.out", 0);
+        }
     }
 
     /** CookieManager 需在主线程调用；先取根路径再取实际 /jwapp 地址，后者覆盖前者，同一响应内就近路径优先。 */

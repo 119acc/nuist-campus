@@ -6,6 +6,8 @@ import {
   CalendarClock,
   Bell,
   Check,
+  Search,
+  Download,
 } from "lucide-react";
 import {
   eduQuery,
@@ -17,17 +19,19 @@ import {
   onEduLoginClosed,
   termCodeFor,
 } from "./edu-data.js";
+import { buildExamsIcs, saveTextFile, backupFileName } from "./backup.js";
 import { courseTerms, id, stamp, md, wd, diff } from "./campus";
 import { when } from "./format.js";
 
 const SCORE_STALE = 10 * 60 * 1000;
 
-function AuthBox({ ctx, onRetry }) {
+export function AuthBox({ ctx, onRetry, text }) {
   return (
     <div className="card eduAuthCard" role="alert">
       <b>需要登录教务</b>
       <p>
-        成绩与考试数据来自学校教务系统。请先在 App 内登录教务（不保存账号密码），登录完成后回到这里重新读取。
+        {text ||
+          "成绩与考试数据来自学校教务系统。请先在 App 内登录教务（不保存账号密码），登录完成后回到这里重新读取。"}
       </p>
       <div className="row">
         <button
@@ -56,7 +60,25 @@ function formatScoreTerm(term) {
   return m ? `${m[1]}-${m[2]} 学年第${m[3]}学期` : raw;
 }
 
-/** 成绩查询：教务登录后按学期展示成绩、学分与加权绩点，数据仅存本机加密存储。 */
+function shortTerm(term) {
+  const m = /^(\d{4})-(\d{4})-([12])/.exec(String(term || ""));
+  return m ? m[1].slice(2) + (m[3] === "1" ? "秋" : "春") : "其他";
+}
+
+function scoreMeta(r) {
+  return [
+    r.credit ? r.credit + " 学分" : "",
+    r.examType,
+    r.retake,
+    r.gradePoint ? "绩点 " + r.gradePoint : "",
+    r.usualScore ? "平时 " + r.usualScore : "",
+    r.finalScore ? "期末 " + r.finalScore : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** 成绩查询：按学期展示成绩、学分与加权绩点，支持学期筛选、课程搜索与绩点趋势。 */
 export function ScoresPanel({ ctx }) {
   const cache = ctx.data.eduScores;
   const rows = cache?.rows || [];
@@ -65,7 +87,41 @@ export function ScoresPanel({ ctx }) {
   const [errorDetail, setErrorDetail] = useState("");
   const [auth, setAuth] = useState(false);
   const [reload, setReload] = useState(0);
+  const [termFilter, setTermFilter] = useState("all");
+  const [q, setQ] = useState("");
   const summary = useMemo(() => summarizeScores(rows), [rows]);
+
+  const kw = q.trim().toLowerCase();
+  const filteredTerms = useMemo(
+    () =>
+      summary.terms
+        .filter((t) => termFilter === "all" || t.term === termFilter)
+        .map((t) => ({
+          ...t,
+          records: kw
+            ? t.records.filter((r) =>
+                [r.name, r.code, r.examType].join(" ").toLowerCase().includes(kw),
+              )
+            : t.records,
+        }))
+        .filter((t) => t.records.length),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [summary, termFilter, kw],
+  );
+  const trend = useMemo(
+    () =>
+      [...summary.terms]
+        .filter((t) => t.gpa !== null && t.gpa > 0)
+        .reverse(),
+    [summary],
+  );
+
+  // 成绩刷新后若当前筛选的学期已不存在，自动回到「全部」。
+  useEffect(() => {
+    if (termFilter !== "all" && !summary.terms.some((t) => t.term === termFilter)) {
+      setTermFilter("all");
+    }
+  }, [summary, termFilter]);
 
   async function load() {
     setLoading(true);
@@ -155,12 +211,69 @@ export function ScoresPanel({ ctx }) {
               <small>未通过</small>
             </div>
           </div>
-          {summary.terms.map((t) => (
+
+          {trend.length >= 2 && (
+            <div className="card eduTrendCard">
+              <div className="eduTrendHead">
+                <b>学期绩点趋势</b>
+                <small>
+                  {trend[0].gpa} → {trend[trend.length - 1].gpa}
+                </small>
+              </div>
+              <div className="eduTrend" role="img" aria-label="各学期加权绩点趋势">
+                {trend.map((t) => (
+                  <div className="eduTrendCol" key={t.term}>
+                    <em>{t.gpa}</em>
+                    <div className="eduTrendBar">
+                      <i style={{ height: Math.max(8, Math.round((t.gpa / 5) * 100)) + "%" }} />
+                    </div>
+                    <small>{shortTerm(t.term)}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="eduScoreTools">
+            <label className="search grow">
+              <Search size={17} />
+              <input
+                value={q}
+                maxLength={30}
+                placeholder="搜索课程名或课程代码"
+                aria-label="搜索成绩"
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <div className="chips eduTermChips" role="tablist" aria-label="按学期筛选成绩">
+              <button
+                role="tab"
+                aria-selected={termFilter === "all"}
+                className={termFilter === "all" ? "active" : ""}
+                onClick={() => setTermFilter("all")}
+              >
+                全部
+              </button>
+              {summary.terms.map((t) => (
+                <button
+                  key={t.term}
+                  role="tab"
+                  aria-selected={termFilter === t.term}
+                  className={termFilter === t.term ? "active" : ""}
+                  onClick={() => setTermFilter(t.term)}
+                >
+                  {shortTerm(t.term)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredTerms.map((t) => (
             <div className="card eduTermBlock" key={t.term}>
               <div className="eduTermHead">
                 <b>{formatScoreTerm(t.term)}</b>
                 <small>
-                  学分 {t.credits}
+                  {t.records.length} 门 · 学分 {t.credits}
                   {t.gpa !== null ? " · 绩点 " + t.gpa : ""}
                 </small>
               </div>
@@ -168,16 +281,7 @@ export function ScoresPanel({ ctx }) {
                 <div className="eduScoreRow" key={r.code + r.name + i}>
                   <span className="grow">
                     <b>{r.name}</b>
-                    <small>
-                      {[
-                        r.credit ? r.credit + " 学分" : "",
-                        r.examType,
-                        r.retake,
-                        r.gradePoint ? "绩点 " + r.gradePoint : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
+                    <small>{scoreMeta(r) || "—"}</small>
                   </span>
                   <em className={isFailedScore(r) ? "eduScore fail" : "eduScore"}>
                     {r.score || "—"}
@@ -186,6 +290,13 @@ export function ScoresPanel({ ctx }) {
               ))}
             </div>
           ))}
+
+          {!filteredTerms.length && (
+            <div className="card blank">
+              <GraduationCap size={20} />
+              <span>没有匹配「{q.trim() || "该筛选"}」的成绩记录</span>
+            </div>
+          )}
         </>
       )}
 
@@ -368,7 +479,30 @@ export function ExamsPanel({ ctx }) {
               onClick={() => remindFor(rows.filter((e) => diff(e.date, ctx.today) >= 0))}
             >
               <Bell size={15} />
-              本学期考试全部设提醒
+              考试全部设提醒
+            </button>
+            <button
+              className="soft eduExamExport"
+              onClick={() => {
+                try {
+                  const content = buildExamsIcs(rows);
+                  const mode = saveTextFile(
+                    backupFileName("exams", "ics"),
+                    "text/calendar",
+                    content,
+                  );
+                  ctx.tip(
+                    mode === "native"
+                      ? "已保存考试日历，可在系统日历中导入"
+                      : "已导出考试 .ics",
+                  );
+                } catch (e) {
+                  ctx.tip(e.message || "导出失败");
+                }
+              }}
+            >
+              <Download size={15} />
+              导出 .ics
             </button>
           </div>
           {rows.map((exam) => {

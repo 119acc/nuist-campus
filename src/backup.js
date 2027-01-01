@@ -230,6 +230,49 @@ export function buildIcs(courses, now = new Date()) {
   return lines.join("\r\n") + "\r\n";
 }
 
+/** 把考试安排导出为 ICS（每场考试一个 VEVENT，含考场、座位与批次）。 */
+export function buildExamsIcs(rows, now = new Date()) {
+  const list = (rows || [])
+    .filter((e) => e && e.date && e.start && e.end)
+    .slice()
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  if (!list.length) throw Error("当前没有可导出的考试");
+  if (list.length > 500) throw Error("考试过多，无法一次性导出");
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//NUIST Campus//Exams//ZH",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsEscape("信大校园考试"),
+  ];
+  for (const e of list) {
+    const title = (e.name || "考试") + " 考试";
+    const place = [e.campus, e.building, e.room].filter(Boolean).join(" ");
+    const desc = [
+      e.code ? "课程代码：" + e.code : "",
+      e.seat ? "座位：" + e.seat : "",
+      e.batch ? "批次：" + e.batch : "",
+    ]
+      .filter(Boolean)
+      .join("；");
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:" + icsEscape(String(e.id || e.code || e.name) + "-" + e.date) + "@nuistcampus",
+      "DTSTAMP:" + stamp,
+      "DTSTART:" + icsTime(e.date, e.start),
+      "DTEND:" + icsTime(e.date, e.end),
+      "SUMMARY:" + icsEscape(title),
+    );
+    if (place) lines.push("LOCATION:" + icsEscape(place));
+    if (desc) lines.push("DESCRIPTION:" + icsEscape(desc));
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
 export function saveTextFile(name, mime, content) {
   if (typeof window !== "undefined" && window.Connect?.saveTextFile) {
     window.Connect.saveTextFile(name, mime, content);
@@ -248,5 +291,11 @@ export function saveTextFile(name, mime, content) {
 }
 
 export function backupFileName(kind, ext, now = new Date()) {
-  return (kind === "ics" ? "信大校园课表-" : "信大校园备份-") + dateStamp(now) + "." + ext;
+  const prefix =
+    kind === "ics"
+      ? "信大校园课表-"
+      : kind === "exams"
+        ? "信大校园考试-"
+        : "信大校园备份-";
+  return prefix + dateStamp(now) + "." + ext;
 }

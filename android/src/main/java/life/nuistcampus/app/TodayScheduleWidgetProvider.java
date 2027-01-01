@@ -9,7 +9,7 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 桌面小组件「今日课表」：显示当天最多 4 节课的时间、课程与教室。 */
+/** 桌面小组件「今日课表」：按时间线显示当天最多 4 节课的时间、课程与教室。 */
 public class TodayScheduleWidgetProvider extends AppWidgetProvider {
     static void refresh(Context c) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
@@ -21,13 +21,14 @@ public class TodayScheduleWidgetProvider extends AppWidgetProvider {
     }
 
     private static RemoteViews build(Context c) {
-        JSONObject o = NextClassWidgetProvider.payload(c);
+        JSONObject o = NextClassWidgetProvider.activeState(c);
+        boolean stale = o.optBoolean("stale", false);
         String dateLabel = o.optString("dateLabel", "");
         JSONArray today = o.optJSONArray("today");
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today_schedule);
         v.setTextViewText(
             R.id.today_widget_date,
-            dateLabel.isEmpty() ? "今日课表" : dateLabel + " · 今日课表");
+            stale || dateLabel.isEmpty() ? "今日课表" : dateLabel + " · 今日课表");
         int[] rows = {
             R.id.today_row_1, R.id.today_row_2, R.id.today_row_3, R.id.today_row_4
         };
@@ -44,7 +45,7 @@ public class TodayScheduleWidgetProvider extends AppWidgetProvider {
                 v.setTextViewText(rows[i], NextClassWidgetProvider.clip(line, 30));
                 v.setViewVisibility(rows[i], View.VISIBLE);
             } else if (i == 0) {
-                v.setTextViewText(rows[0], "今日无课");
+                v.setTextViewText(rows[0], stale ? "打开 App 同步今日课表" : "今日无课");
                 v.setViewVisibility(rows[0], View.VISIBLE);
             } else {
                 v.setViewVisibility(rows[i], View.GONE);
@@ -57,12 +58,19 @@ public class TodayScheduleWidgetProvider extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager mgr, int[] ids) {
-        if (mgr == null || ids == null) return;
-        RemoteViews v = build(c);
-        for (int id : ids) mgr.updateAppWidget(id, v);
+        if (mgr != null && ids != null) {
+            RemoteViews v = build(c);
+            for (int id : ids) mgr.updateAppWidget(id, v);
+        }
+        NextClassWidgetProvider.scheduleNext(c);
     }
 
     @Override public void onEnabled(Context c) {
         refresh(c);
+        NextClassWidgetProvider.scheduleNext(c);
+    }
+
+    @Override public void onDisabled(Context c) {
+        NextClassWidgetProvider.scheduleNext(c);
     }
 }

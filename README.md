@@ -2,7 +2,7 @@
 
 面向南京信息工程大学学生的非官方校园信息与生活工具（Android）。基于 [`ethanliaa/nuist-connect`](https://github.com/ethanliaa/nuist-connect)（MIT）另起独立重构，包名 `life.nuistcampus.app`。
 
-**当前版本：v1.7.1（versionCode 19）**
+**当前版本：v1.8.1（versionCode 21）**
 
 ## 下载安装
 

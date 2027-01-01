@@ -3293,3 +3293,55 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .courseShareBtn { width: 100%; margin-top: 8px; }
 .errorDetail { display: block; margin-top: 4px; font-size: 11px; opacity: .72; font-weight: 500; word-break: break-word; }
 
+/* ===== v1.8.0: 成绩筛选与趋势、考试导出、空教室、常用地点 ===== */
+.eduTrendCard { padding: 12px 14px; margin-top: 10px; }
+.eduTrendHead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.eduTrendHead b { font-size: 13.5px; }
+.eduTrendHead small { color: var(--muted); font-size: 11.5px; }
+.eduTrend { display: flex; align-items: stretch; gap: 10px; height: 116px; padding-top: 4px; overflow-x: auto; }
+.eduTrendCol { flex: 1; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.eduTrendBar { flex: 1; width: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
+.eduTrendCol em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--pine); line-height: 1.2; }
+.eduTrendCol i { display: block; width: 58%; max-width: 26px; min-width: 12px; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, var(--pine), var(--pine-2)); box-shadow: 0 2px 8px rgba(20, 100, 216, 0.18); }
+.eduTrendCol small { font-size: 10px; color: var(--muted); white-space: nowrap; line-height: 1.2; }
+.eduScoreTools { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+.eduScoreTools .search { margin: 0; flex: 1; min-width: 0; width: 100%; }
+.eduExamActions .eduExamExport { width: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 0 12px; font-size: 12.5px; }
+.chips button small { display: block; font-size: 9.5px; font-weight: 500; opacity: 0.72; margin-top: 1px; }
+.eduTermChips button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 12px; line-height: 1.25; }
+.eduPeriodChips button { min-height: 40px; }
+
+.roomTools { padding: 12px 14px; }
+.roomDateRow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.roomArrow { width: auto; flex: none; min-height: 36px; padding: 6px 9px; border-radius: 12px; }
+.roomDateInput { display: flex; align-items: center; gap: 6px; flex: 1; background: var(--input); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; min-height: 36px; min-width: 0; }
+.roomDateInput input { border: 0; background: none; color: var(--ink); font-size: 13.5px; width: 100%; min-width: 0; font-family: inherit; }
+.roomToday { width: auto; flex: none; min-height: 36px; padding: 6px 12px; border-radius: 12px; }
+.roomSummary { display: flex; align-items: center; gap: 10px; padding: 6px 4px 4px; }
+.roomSummary b { display: block; font-size: 14px; }
+.roomSummary small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.roomFilters { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
+.roomToggle { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); padding: 0 4px 8px; }
+.roomToggle input { accent-color: var(--pine); }
+.roomCard { display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-top: 8px; }
+.roomCard b { display: block; font-size: 14.5px; }
+.roomCard small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.roomBusy { color: var(--clay) !important; }
+.roomBadge { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--pine); background: var(--pine-soft); border-radius: 999px; padding: 4px 9px; white-space: nowrap; flex: none; }
+.roomBadge.full { color: #fff; background: linear-gradient(135deg, var(--pine), var(--pine-2)); }
+:root[data-mode="dark"] .roomBadge.full { color: #081c3a; }
+
+.placeCard { padding: 13px 14px; margin-top: 10px; }
+.placeHead { display: flex; align-items: center; gap: 10px; }
+.placePin { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--pine-soft); color: var(--pine); flex: none; }
+.placeHead b { display: block; font-size: 15px; }
+.placeHead small { display: block; color: var(--pine); font-size: 11px; margin-top: 1px; }
+.placeWhere { margin: 9px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.placeDetail { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.placeActions { margin-top: 10px; gap: 8px; }
+.placeActions .soft { width: auto; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; min-height: 36px; border-radius: 12px; }
+.placeMore { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-top: 10px; }
+.placeMore b { display: block; font-size: 13.5px; }
+.placeMore small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.45; }
+.placeMoreBtn { width: auto; flex: none; min-height: 34px; padding: 6px 12px; border-radius: 12px; font-size: 12px; }
+
