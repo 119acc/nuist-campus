@@ -33,6 +33,7 @@ export function Schedule({ ctx }) {
   const innerRef = useRef(null);
   const swiped = useRef(false);
   const [slideDir, setSlideDir] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const mondayKey = monday(selected);
   const active = termContextFor(selected, data.calendar, data.courses);
@@ -196,6 +197,13 @@ export function Schedule({ ctx }) {
         <button className="chip" onClick={() => open("import")}>
           <FileUp size={16} />
           导入
+        </button>
+        <button
+          className="circle"
+          aria-label="课程管理与学期统计"
+          onClick={() => open("manage")}
+        >
+          <Settings2 size={18} />
         </button>
         <button className="circle blue" aria-label="添加课程" onClick={() => open("course")}>
           <Plus size={20} />
@@ -532,24 +540,53 @@ export function Schedule({ ctx }) {
         )}
       </div>
 
-      <button className="line shareWeekLine" onClick={shareWeek}>
+      <button
+        type="button"
+        className={"shareScheduleBtn" + (shareOpen ? " open" : "")}
+        aria-expanded={shareOpen}
+        onClick={() => setShareOpen((v) => !v)}
+      >
         <Share2 size={18} />
         <span className="grow">
           分享本周课表
           <small>
-            {weekLabel} · {md(mondayKey)}–{md(add(mondayKey, 6))} 文字版
+            {weekLabel} · {md(mondayKey)}–{md(add(mondayKey, 6))} · 文字版 / 竖版图片
           </small>
         </span>
-        <ChevronRight size={16} />
+        <ChevronDown size={16} />
       </button>
-      <button className="line shareWeekLine" onClick={shareWeekCard}>
-        <ImageIcon size={18} />
-        <span className="grow">
-          生成课表分享图片
-          <small>{weekLabel} 竖版卡片 · 可直接发到班级群</small>
-        </span>
-        <ChevronRight size={16} />
-      </button>
+      {shareOpen && (
+        <div className="card scheduleShareCard">
+          <button
+            className="line"
+            onClick={() => {
+              setShareOpen(false);
+              shareWeek();
+            }}
+          >
+            <Share2 size={18} />
+            <span className="grow">
+              分享文字版
+              <small>发送或复制本周课表文字清单</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+          <button
+            className="line"
+            onClick={() => {
+              setShareOpen(false);
+              shareWeekCard();
+            }}
+          >
+            <ImageIcon size={18} />
+            <span className="grow">
+              生成竖版课表图片
+              <small>可直接发到班级群或保存到相册</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
 
       {view === "week" && (
         <>
@@ -587,17 +624,6 @@ export function Schedule({ ctx }) {
           )}
         </>
       )}
-
-      <button className="line allCourses" onClick={() => open("manage")}>
-        <Settings2 size={19} />
-        <span className="grow">
-          全部课程与调课记录
-          <small>
-            {data.courses.length} 条课程 · 本周 {weekEvents.length} 节
-          </small>
-        </span>
-        <ChevronRight />
-      </button>
     </>
   );
 }

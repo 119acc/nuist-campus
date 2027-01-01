@@ -2,6 +2,9 @@
 import { sanitizeCourse, schedule, uniqueCourseCount, add } from "./campus.js";
 import { restRanges } from "./api-model.js";
 import { APP_VERSION } from "./version.js";
+import { normalizeMorningBrief } from "./morning-brief.js";
+import { normalizeCourseReminders, normalizeExamLead } from "./reminder-prefs.js";
+import { normalizeHomeLayout } from "./home-layout.js";
 
 export const BACKUP_APP = "nuist-campus";
 export const BACKUP_FORMAT = 1;
@@ -46,6 +49,12 @@ export function makeBackup(data, now = new Date()) {
       calendar: data.calendar || null,
       favoriteBuildings: data.favoriteBuildings || [],
       favoritePlaces: data.favoritePlaces || [],
+      autoUpdateCheck: data.autoUpdateCheck !== false,
+      morningBrief: normalizeMorningBrief(data.morningBrief),
+      courseReminders: normalizeCourseReminders(data.courseReminders),
+      examLead: normalizeExamLead(data.examLead),
+      calendarReminders: data.calendarReminders === true,
+      homeLayout: normalizeHomeLayout(data.homeLayout),
     },
   };
 }
@@ -184,6 +193,12 @@ export function parseBackup(text) {
     noticeCache: {},
     favoriteBuildings: favoriteList(src.favoriteBuildings),
     favoritePlaces: favoriteList(src.favoritePlaces),
+    autoUpdateCheck: src.autoUpdateCheck !== false,
+    morningBrief: normalizeMorningBrief(src.morningBrief),
+    courseReminders: normalizeCourseReminders(src.courseReminders),
+    examLead: normalizeExamLead(src.examLead),
+    calendarReminders: src.calendarReminders === true,
+    homeLayout: normalizeHomeLayout(src.homeLayout),
   };
   if (src.calendar && typeof src.calendar === "object")
     restored.calendar = src.calendar;

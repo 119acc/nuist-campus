@@ -13,8 +13,8 @@ $toolsDir=Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
 $jar=Join-Path $env:ANDROID_HOME "platforms\android-36\android.jar"
 $keystore=Join-Path $env:USERPROFILE ".android\debug.keystore"
 if(!(Test-Path $keystore)){throw 'Android debug keystore missing. See README.'}
-$versionCode="25"
-$versionName="1.10.1"
+$versionCode="35"
+$versionName="1.17.0"
 $keyAlias="androiddebugkey"; $storePass="android"; $keyPass="android"
 $releaseProps=Join-Path $PSScriptRoot "release.properties"
 if(Test-Path $releaseProps){
@@ -58,4 +58,8 @@ $debugKeystore=Join-Path $env:USERPROFILE ".android\debug.keystore"
 if((Test-Path $debugKeystore) -and ($keystore -ne $debugKeystore)){
     Invoke-BuildStep "$toolsDir\apksigner.bat" sign --ks $debugKeystore --ks-key-alias androiddebugkey --ks-pass "pass:android" --key-pass "pass:android" --out NUIST-Campus-upgrade-debug.apk "$build\aligned.apk"
 }
-Remove-Item -LiteralPath $build -Recurse -Force
+for($cleanupTry=0;$cleanupTry -lt 5;$cleanupTry++){
+    try{ Remove-Item -LiteralPath $build -Recurse -Force -ErrorAction Stop; break }
+    catch{ Start-Sleep -Milliseconds 500 }
+}
+if(Test-Path -LiteralPath $build){ Write-Host "Note: temporary build dir kept: $build" }

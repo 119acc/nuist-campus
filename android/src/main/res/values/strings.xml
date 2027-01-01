@@ -3,6 +3,7 @@
     <string name="app_widget_desc">显示正在上或下一节课的课程与时间</string>
     <string name="app_widget_today_desc">显示今日课表与上课时间</string>
     <string name="app_widget_exam_desc">显示最近一场考试的倒计时与考场</string>
+    <string name="app_widget_week_desc">本周 7 天课程概览、今日课程与下一节课</string>
     <string name="shortcut_schedule">课表</string>
     <string name="shortcut_schedule_long">打开课程表</string>
     <string name="shortcut_empty">空教室</string>

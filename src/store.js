@@ -1,5 +1,8 @@
-import { get, set, update, del } from "idb-keyval";
+import { get, set, update, del, keys } from "idb-keyval";
 import { initial, sanitizeCourse } from "./campus.js";
+import { normalizeMorningBrief } from "./morning-brief.js";
+import { normalizeCourseReminders, normalizeExamLead } from "./reminder-prefs.js";
+import { normalizeHomeLayout } from "./home-layout.js";
 const enc = new TextEncoder(),
   dec = new TextDecoder();
 let key;
@@ -44,6 +47,12 @@ export function normalizeLoaded(parsed) {
   if (parsed && typeof parsed === "object" && !("onboarded" in parsed)) data.onboarded = true;
   data.onboarded = !!data.onboarded;
   data.watchCheck = !!data.watchCheck;
+  data.autoUpdateCheck = data.autoUpdateCheck !== false;
+  data.morningBrief = normalizeMorningBrief(data.morningBrief);
+  data.courseReminders = normalizeCourseReminders(data.courseReminders);
+  data.examLead = normalizeExamLead(data.examLead);
+  data.calendarReminders = data.calendarReminders === true;
+  data.homeLayout = normalizeHomeLayout(data.homeLayout);
   // 成绩/考试缓存结构异常时丢弃，避免渲染时迭代到非数组。
   for (const k of ["eduScores", "eduExams"]) {
     const c = data[k];
@@ -94,6 +103,12 @@ export function save(snapshot) {
 }
 export async function erase() {
   await queue.catch(() => {});
+  try {
+    const all = await keys();
+    for (const k of all) {
+      if (typeof k === "string" && k.startsWith("nuist.localBackups.")) await del(k);
+    }
+  } catch {}
   await del("campus-v1");
   await del("deviceKey");
   try {
@@ -101,4 +116,28 @@ export async function erase() {
     window.Connect?.schedule?.("[]");
   } catch {}
   location.reload();
+}
+
+/** 使用本机设备密钥加密任意 JSON 文本（用于本地滚动备份，不落明文）。 */
+export async function sealLocal(text) {
+  if (!key) throw Error("本地密钥尚未就绪");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    enc.encode(String(text)),
+  );
+  return { iv, data };
+}
+
+/** 解密本机设备密钥加密的文本。 */
+export async function openLocal(record) {
+  if (!key) throw Error("本地密钥尚未就绪");
+  if (!record || !record.iv || !record.data) throw Error("本地备份数据不完整");
+  const json = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: record.iv },
+    key,
+    record.data,
+  );
+  return dec.decode(json);
 }

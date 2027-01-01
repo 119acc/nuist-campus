@@ -66,6 +66,45 @@ export function shortTermLabel(term) {
   return m ? m[1].slice(2) + (m[3] === "1" ? "秋" : "春") : "其他";
 }
 
+/**
+ * 重修绩点模拟：把某门课程按预期绩点重新计入加权绩点。
+ * - 原课程未计入 GPA（绩点 0 / 空）：新增该课程学分与新绩点；
+ * - 原课程已计入 GPA：替换该课程绩点贡献，学分数不变。
+ */
+export function simulateRetake({ summary, record, newGradePoint, maxGpa = 5 } = {}) {
+  const s = summary || {};
+  const cur = num(s.gpa);
+  const earned = num(s.gpCredits);
+  const credit = num(record?.credit);
+  const newGp = num(newGradePoint);
+  if (!Number.isFinite(cur) || !Number.isFinite(earned) || earned < 0) {
+    return { ok: false, message: "暂无绩点数据，无法模拟重修影响" };
+  }
+  if (!record) return { ok: false, message: "请选择一门课程" };
+  if (!Number.isFinite(credit) || credit <= 0) {
+    return { ok: false, message: "该课程缺少有效学分" };
+  }
+  if (!Number.isFinite(newGp) || newGp < 0 || newGp > maxGpa) {
+    return { ok: false, message: `请输入 0–${maxGpa} 的预期绩点` };
+  }
+  const oldGp = num(record.gradePoint);
+  const countedBefore = Number.isFinite(oldGp) && oldGp > 0;
+  const oldCredits = countedBefore ? credit : 0;
+  const oldWeighted = countedBefore ? oldGp * credit : 0;
+  const newCredits = earned - oldCredits + credit;
+  const newWeighted = cur * earned - oldWeighted + newGp * credit;
+  const newGpa = newCredits > 0 ? round(newWeighted / newCredits, 3) : cur;
+  const delta = round(newGpa - cur, 3);
+  return {
+    ok: true,
+    oldGpa: cur,
+    newGpa,
+    delta,
+    newCredits: round(newCredits, 2),
+    message: `重修后加权绩点约 ${newGpa}（${delta >= 0 ? "+" : ""}${delta}）`,
+  };
+}
+
 /** 生成成绩摘要卡所需数据：课程明细默认不包含，开启后也最多展示 maxRows 门。 */
 export function buildScoreCardData(
   summary,

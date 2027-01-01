@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { when } from "./format.js";
+import { REPEAT_OPTIONS, normalizeRepeat, skipRecurringTask } from "./recurrence.js";
 import {
   FileUp,
   Download,
@@ -73,6 +74,13 @@ import {
 } from "./backup";
 import { APP_VERSION } from "./version";
 import { encryptBackup, decryptBackup, isEncryptedBackup } from "./encrypted-backup.js";
+import {
+  listLocalBackups,
+  saveLocalBackup,
+  readLocalBackup,
+  deleteLocalBackup,
+} from "./local-backups.js";
+import { formatLocalBackupTime } from "./local-backup-model.js";
 function record(entries) {
   const result = Object.create(null);
   for (const [name, value] of entries) result[name] = value;
@@ -1179,38 +1187,99 @@ export function ParcelForm({ ctx, p = {} }) {
     </>
   );
 }
-export function TaskForm({ ctx, kind = "日程" }) {
+export function TaskForm({ ctx, kind = "日程", task = null }) {
   const kinds = ["日程", "考试", "作业", "洗衣"];
-  const [k, setK] = useState(kinds.includes(kind) ? kind : "日程");
-  const [title, setTitle] = useState(kind === "洗衣" ? "洗衣取衣" : "");
+  const editing = !!task;
+  const [k, setK] = useState(
+    kinds.includes(task?.kind) ? task.kind : kinds.includes(kind) ? kind : "日程",
+  );
+  const [title, setTitle] = useState(
+    task?.title || (kind === "洗衣" && !editing ? "洗衣取衣" : ""),
+  );
   const [mins, setMins] = useState(35);
-  const [at, setAt] = useState(stampInput(Date.now() + 10 * 60000));
-  const laundry = k === "洗衣";
+  const [at, setAt] = useState(task ? stampInput(task.at) : stampInput(Date.now() + 10 * 60000));
+  const [repeat, setRepeat] = useState(normalizeRepeat(task?.repeat));
+  const [repeatUntil, setRepeatUntil] = useState(
+    task?.repeatUntil ? dateKey(new Date(task.repeatUntil)) : "",
+  );
+  const laundry = !editing && k === "洗衣";
   function chooseKind(next) {
     setK(next);
     if (next === "洗衣") {
-      setTitle((t) => (!t || kinds.includes(t.replace("提醒", "")) || t === "洗衣取衣") ? "洗衣取衣" : t);
-    } else if (title === "洗衣取衣") {
+      setRepeat("");
+      setTitle((t) => (!t || kinds.includes(t.replace("提醒", "")) || t === "洗衣取衣") ? (editing ? t : "洗衣取衣") : t);
+    } else if (title === "洗衣取衣" && !editing) {
       setTitle("");
     }
   }
+  function skipNext() {
+    if (!task?.repeat) return;
+    const next = skipRecurringTask(task, Date.now());
+    const tasks = (ctx.data.tasks || []).map((t) => (t.id === task.id ? next : t));
+    ctx.finish(
+      { tasks },
+      next.done ? "已跳过本次，重复提醒已结束" : "已跳过本次，下次 " + when(next.at),
+    );
+  }
   return (
     <Form
-      label={laundry ? "开始计时提醒" : "添加提醒"}
+      label={editing ? "保存修改" : laundry ? "开始计时提醒" : "添加提醒"}
       onSave={() => {
         const value = +new Date(at);
-        const dueAt = laundry ? Date.now() + Number(mins) * 60000 : value;
-        if (!(dueAt > Date.now())) throw Error("请选择未来的提醒时间");
-        if (laundry && (Number(mins) < 1 || Number(mins) > 300))
-          throw Error("计时分钟需在 1–300 之间");
-        const task = {
+        if (!(value > 0)) throw Error("请选择有效的提醒时间");
+        if (!editing && !(value > Date.now()))
+          throw Error("请选择未来的提醒时间");
+        let dueAt = value;
+        if (laundry) {
+          if (Number(mins) < 1 || Number(mins) > 300)
+            throw Error("计时分钟需在 1–300 之间");
+          dueAt = Date.now() + Number(mins) * 60000;
+        }
+        let until = 0;
+        if (k !== "洗衣" && repeat && repeatUntil) {
+          until = new Date(repeatUntil + "T23:59:59").getTime();
+          if (!(until > 0)) throw Error("重复截止日期无效");
+          if (until < dueAt) throw Error("重复截止日期不能早于本次提醒");
+        }
+        const baseTitle = title.trim() || (laundry ? "洗衣取衣" : k + "提醒");
+        permission().catch(() => {});
+        if (editing) {
+          const updated = {
+            ...task,
+            kind: k,
+            title: baseTitle,
+            at: dueAt,
+          };
+          delete updated.snoozeUntil;
+          if (k !== "洗衣" && repeat) {
+            updated.repeat = repeat;
+            if (until) updated.repeatUntil = until;
+            else delete updated.repeatUntil;
+          } else {
+            delete updated.repeat;
+            delete updated.repeatUntil;
+          }
+          ctx.finish(
+            {
+              tasks: (ctx.data.tasks || []).map((t) =>
+                t.id === task.id ? updated : t,
+              ),
+            },
+            "已更新提醒",
+          );
+          return;
+        }
+        const nextTask = {
           kind: k,
           at: dueAt,
-          title: title.trim() || (laundry ? "洗衣取衣" : k + "提醒"),
+          title: baseTitle,
           id: id(),
         };
-        permission().catch(() => {});
-        ctx.finish({ tasks: [task, ...ctx.data.tasks] }, "已加入提醒中心");
+        if (k !== "洗衣" && repeat) {
+          nextTask.repeat = repeat;
+          if (until) nextTask.repeatUntil = until;
+        }
+        ctx.finish({ tasks: [nextTask, ...ctx.data.tasks] }, "已加入提醒中心");
       }}
     >
       <div className="seg" role="tablist" aria-label="提醒类型">
@@ -1271,19 +1340,63 @@ export function TaskForm({ ctx, kind = "日程" }) {
             onChange={(e) => setAt(e.target.value)}
             required
           />
-          <span className="quickTimeChips">
-            {[
-              ["10 分钟后", 10],
-              ["30 分钟后", 30],
-              ["1 小时后", 60],
-              ["3 小时后", 180],
-            ].map(([label, m]) => (
-              <button type="button" key={label} onClick={() => setAt(stampInput(Date.now() + m * 60000))}>
-                {label}
-              </button>
-            ))}
-          </span>
+          {!editing && (
+            <span className="quickTimeChips">
+              {[
+                ["10 分钟后", 10],
+                ["30 分钟后", 30],
+                ["1 小时后", 60],
+                ["3 小时后", 180],
+              ].map(([label, m]) => (
+                <button type="button" key={label} onClick={() => setAt(stampInput(Date.now() + m * 60000))}>
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
         </label>
+      )}
+      {!laundry && k !== "洗衣" && (
+        <>
+          <label className="field repeatField">
+            重复
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+              {REPEAT_OPTIONS.map((o) => (
+                <option value={o.value} key={o.value || "none"}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {repeat && (
+              <span className="fieldHint">
+                {repeat === "weekly"
+                  ? "按上方所选日期对应的星期重复；稍后提醒只顺延本次，不改变后续节奏。"
+                  : "完成后自动推进到下一次；稍后提醒只顺延本次，不改变后续节奏。"}
+              </span>
+            )}
+          </label>
+          {repeat && (
+            <label className="field repeatUntilField">
+              重复截止日期（可选）
+              <input
+                type="date"
+                value={repeatUntil}
+                min={at ? at.slice(0, 10) : undefined}
+                onChange={(e) => setRepeatUntil(e.target.value)}
+              />
+              <span className="fieldHint">不填则一直重复；超过截止日期后本次完成即结束系列。</span>
+            </label>
+          )}
+        </>
+      )}
+      {editing && task?.repeat && (
+        <button
+          type="button"
+          className="soft taskSkipBtn"
+          onClick={skipNext}
+        >
+          跳过下一次（保持后续节奏）
+        </button>
       )}
       <p>仅在本机记录并通过系统本地通知提醒，不读取任何第三方账号。</p>
     </Form>
@@ -1303,6 +1416,70 @@ export function BackupPanel({ ctx }) {
   const [restorePass, setRestorePass] = useState("");
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreError, setRestoreError] = useState("");
+  const [localList, setLocalList] = useState([]);
+  const [localBusy, setLocalBusy] = useState(false);
+  const [localError, setLocalError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      listLocalBackups()
+        .then((items) => {
+          if (alive) setLocalList(items);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener("nuist-local-backups", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener("nuist-local-backups", refresh);
+    };
+  }, []);
+  async function backupLocalNow() {
+    if (localBusy) return;
+    setLocalError("");
+    setLocalBusy(true);
+    try {
+      await saveLocalBackup(data, { reason: "manual" });
+      setLocalList(await listLocalBackups());
+      tip("已创建本地备份");
+    } catch (e) {
+      setLocalError(e.message || "本地备份失败");
+    } finally {
+      setLocalBusy(false);
+    }
+  }
+  async function restoreLocal(entry) {
+    setLocalError("");
+    try {
+      const restored = await readLocalBackup(entry.id);
+      ctx.confirm(
+        "恢复本地备份会覆盖当前课表、快递、提醒、通知收藏与偏好（保留当前成绩与考试缓存），确定继续？",
+        () =>
+          finish(
+            {
+              ...restored,
+              eduScores: data.eduScores || null,
+              eduExams: data.eduExams || null,
+              noticeCache: data.noticeCache || {},
+            },
+            "已从本地备份恢复",
+          ),
+      );
+    } catch (e) {
+      setLocalError(e.message || "读取本地备份失败");
+    }
+  }
+  async function removeLocal(entry) {
+    setLocalError("");
+    try {
+      await deleteLocalBackup(entry.id);
+      setLocalList(await listLocalBackups());
+      tip("已删除本地备份");
+    } catch (e) {
+      setLocalError(e.message || "删除本地备份失败");
+    }
+  }
   function exportJson() {
     try {
       const payload = makeBackup(data);
@@ -1427,6 +1604,47 @@ export function BackupPanel({ ctx }) {
       <p>
         普通 JSON 备份不含成绩与考试缓存；加密备份可额外保存成绩与考试，并用口令加密。所有备份只保存在你选择的位置，不经过网络；请妥善保管文件与口令。
       </p>
+      <div className="card localBackupCard">
+        <div className="localBackupHead">
+          <b>本地自动备份</b>
+          <small>每天最多 1 份 · 保留最近 3 份 · 设备密钥加密，不上传网络，不含成绩</small>
+        </div>
+        {localList.map((entry) => (
+          <div className="localBackupRow" key={entry.id}>
+            <span className="grow">
+              <b>
+                {formatLocalBackupTime(entry.at)}
+                <em className={entry.reason === "auto" ? "auto" : "manual"}>
+                  {entry.reason === "auto" ? "自动" : "手动"}
+                </em>
+              </b>
+              <small>
+                {entry.courses || 0} 门课程 · {entry.parcels || 0} 条快递 ·{" "}
+                {entry.tasks || 0} 个提醒 · v{entry.version}
+              </small>
+            </span>
+            <button className="soft localRestore" onClick={() => restoreLocal(entry)}>
+              恢复
+            </button>
+            <button className="linkBtn localDelete" onClick={() => removeLocal(entry)}>
+              删除
+            </button>
+          </div>
+        ))}
+        {!localList.length && (
+          <small className="manageHint">
+            还没有本地备份；添加课表、快递或提醒后会自动创建第一份。
+          </small>
+        )}
+        {localError && (
+          <p className="error" role="alert">
+            {localError}
+          </p>
+        )}
+        <button className="soft localBackupBtn" onClick={backupLocalNow} disabled={localBusy}>
+          {localBusy ? "正在备份…" : "立即备份到本机"}
+        </button>
+      </div>
       <div className="card backupCard">
         <button className="line" onClick={exportJson}>
           <Save size={18} />

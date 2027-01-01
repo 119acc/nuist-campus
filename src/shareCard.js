@@ -332,6 +332,239 @@ export function buildScoreCard(summary, rows, { includeDetails = false, dateLabe
   return canvas;
 }
 
+/** 生成「学期报告」竖版卡片：聚合课表统计、成绩摘要与考试场次。 */
+export function buildTermReportCard(report) {
+  const W = 1080;
+  const hasGrades = !!report?.hasGrades;
+  const stats = report?.stats || {};
+  const gradesH = hasGrades ? 380 : 136;
+  const H = 294 + 146 + 24 + 272 + 24 + gradesH + 24 + 136 + 24 + 74;
+  const clay = "#d8614f";
+  const softBg = "#f7faff";
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const { x0, right } = frame(ctx, W, H);
+  const innerW = right - x0;
+  let y = 126;
+
+  ctx.fillStyle = P.pine;
+  ctx.font = `700 26px ${FONT}`;
+  ctx.fillText("NUIST CAMPUS · 信大校园", x0, y);
+  y += 58;
+  ctx.fillStyle = P.ink;
+  ctx.font = `800 56px ${FONT}`;
+  ctx.fillText(fitText(ctx, (report?.termName || "本学期") + " · 学期报告", innerW), x0, y);
+  y += 46;
+  ctx.fillStyle = P.muted;
+  ctx.font = `600 28px ${FONT}`;
+  ctx.fillText("学期学习回顾", x0, y);
+  ctx.textAlign = "right";
+  ctx.fillText("本地生成 · 数据不上传", right, y);
+  ctx.textAlign = "left";
+  y += 28;
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, y);
+  ctx.lineTo(right, y);
+  ctx.stroke();
+  y += 22;
+
+  // 核心数字
+  ctx.fillStyle = P.soft;
+  roundRect(ctx, x0 - 18, y - 18, innerW + 36, 146, 24);
+  ctx.fill();
+  const statCols = [
+    ["课程门数", stats.uniqueCourses ?? 0, "门"],
+    ["学期节数", stats.total ?? 0, "节"],
+    ["本周节数", stats.thisWeek ?? 0, "节"],
+    ["早八次数", stats.early ?? 0, "次"],
+  ];
+  const colW = (innerW + 36 - 48) / 4;
+  statCols.forEach(([label, value, unit], i) => {
+    const cx = x0 + i * colW;
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 22px ${FONT}`;
+    ctx.fillText(label, cx, y + 26);
+    ctx.fillStyle = P.ink;
+    ctx.font = `800 54px ${FONT}`;
+    ctx.fillText(String(value), cx, y + 88);
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(unit, cx, y + 114);
+    if (i > 0) {
+      ctx.strokeStyle = "rgba(20,100,216,0.14)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, y - 2);
+      ctx.lineTo(cx - 22, y + 112);
+      ctx.stroke();
+    }
+  });
+  y += 146 + 24;
+
+  // 一周课量分布
+  ctx.fillStyle = softBg;
+  roundRect(ctx, x0 - 18, y, innerW + 36, 272, 24);
+  ctx.fill();
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = P.ink;
+  ctx.font = `700 30px ${FONT}`;
+  ctx.fillText("一周课量分布", x0 + 8, y + 48);
+  ctx.fillStyle = P.muted;
+  ctx.font = `500 23px ${FONT}`;
+  ctx.textAlign = "right";
+  ctx.fillText(
+    stats.busiest ? `最忙 ${stats.busiest.label} · ${stats.busiest.count} 节` : "本周暂无课程",
+    right - 8,
+    y + 48,
+  );
+  ctx.textAlign = "left";
+  const counts = Array.isArray(stats.counts) && stats.counts.length === 7 ? stats.counts : [0, 0, 0, 0, 0, 0, 0];
+  const maxCount = Math.max(1, ...counts, stats.busiest?.count || 1);
+  const barW = 52;
+  const gap = (innerW - 48 - barW * 7) / 6;
+  const baseY = y + 220;
+  counts.forEach((n, i) => {
+    const h = n ? Math.max(10, Math.round((n / maxCount) * 118)) : 6;
+    const bx = x0 + 8 + i * (barW + gap);
+    ctx.fillStyle = n === maxCount && n > 0 ? P.pine : "#b9d3f5";
+    roundRect(ctx, bx, baseY - h, barW, h, 10);
+    ctx.fill();
+    ctx.fillStyle = P.muted;
+    ctx.font = `600 22px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.fillText("一二三四五六日"[i], bx + barW / 2, baseY + 30);
+    if (n > 0) {
+      ctx.fillStyle = P.ink;
+      ctx.font = `700 20px ${FONT}`;
+      ctx.fillText(String(n), bx + barW / 2, baseY - h - 10);
+    }
+    ctx.textAlign = "left";
+  });
+  y += 272 + 24;
+
+  // 学业成绩
+  ctx.fillStyle = softBg;
+  roundRect(ctx, x0 - 18, y, innerW + 36, gradesH, 24);
+  ctx.fill();
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = P.ink;
+  ctx.font = `700 30px ${FONT}`;
+  ctx.fillText("本学期学业成绩", x0 + 8, y + 48);
+  if (hasGrades) {
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 23px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.fillText("本学期 · " + (report.courseCount ?? 0) + " 门课程", right - 8, y + 48);
+    ctx.textAlign = "left";
+    const gradeCols = [
+      ["加权绩点", report.gpa ?? "—", "GPA", false],
+      ["已修学分", report.credits ?? "—", "学分", false],
+      ["成绩课程", report.courseCount ?? 0, "门", false],
+      ["未通过", report.failed ?? 0, "门", Number(report.failed) > 0],
+    ];
+    const gColW = (innerW + 36 - 48) / 4;
+    gradeCols.forEach(([label, value, unit, warn], i) => {
+      const cx = x0 + i * gColW;
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 22px ${FONT}`;
+      ctx.fillText(label, cx, y + 88);
+      ctx.fillStyle = warn ? clay : P.ink;
+      ctx.font = `800 44px ${FONT}`;
+      ctx.fillText(String(value), cx, y + 142);
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 20px ${FONT}`;
+      ctx.fillText(unit, cx, y + 168);
+    });
+    let gy = y + 222;
+    const best = report.best;
+    const worst = report.worst;
+    if (best) {
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 23px ${FONT}`;
+      ctx.fillText("最高绩点课程", x0 + 8, gy);
+      ctx.fillStyle = P.ink;
+      ctx.font = `700 26px ${FONT}`;
+      ctx.fillText(fitText(ctx, best.name, innerW - 230), x0 + 186, gy);
+      ctx.fillStyle = P.pine;
+      ctx.font = `700 24px ${FONT}`;
+      ctx.textAlign = "right";
+      ctx.fillText("绩点 " + best.gradePoint, right - 8, gy);
+      ctx.textAlign = "left";
+      gy += 42;
+    }
+    if (worst) {
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 23px ${FONT}`;
+      ctx.fillText("待提升课程", x0 + 8, gy);
+      ctx.fillStyle = P.ink;
+      ctx.font = `700 26px ${FONT}`;
+      ctx.fillText(fitText(ctx, worst.name, innerW - 230), x0 + 186, gy);
+      ctx.fillStyle = clay;
+      ctx.font = `700 24px ${FONT}`;
+      ctx.textAlign = "right";
+      ctx.fillText("绩点 " + worst.gradePoint, right - 8, gy);
+      ctx.textAlign = "left";
+      gy += 42;
+    }
+    const dist = Array.isArray(report.distribution) ? report.distribution.slice(0, 5) : [];
+    if (dist.length) {
+      ctx.fillStyle = P.soft;
+      const pillText = dist.map((d) => d.label + " " + d.count).join("   ");
+      ctx.font = `600 23px ${FONT}`;
+      const tw = Math.min(innerW - 16, ctx.measureText(pillText).width + 36);
+      roundRect(ctx, x0 + 8, gy - 22, tw, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = P.pine;
+      ctx.fillText(fitText(ctx, pillText, tw - 36), x0 + 26, gy + 7);
+    }
+  } else {
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 26px ${FONT}`;
+    ctx.fillText("当前学期尚未缓存教务成绩，登录教务后可加入绩点、学分与课程表现。", x0 + 8, y + 98);
+  }
+  y += gradesH + 24;
+
+  // 考试安排
+  ctx.fillStyle = softBg;
+  roundRect(ctx, x0 - 18, y, innerW + 36, 136, 24);
+  ctx.fill();
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = P.ink;
+  ctx.font = `700 30px ${FONT}`;
+  ctx.fillText("本学期考试安排", x0 + 8, y + 48);
+  if (report.hasExams) {
+    ctx.fillStyle = P.ink;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText("共 " + (report.examCount ?? 0) + " 场考试", x0 + 8, y + 102);
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 25px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.fillText("其中待考 " + (report.upcomingExamCount ?? 0) + " 场", right - 8, y + 100);
+    ctx.textAlign = "left";
+  } else {
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 26px ${FONT}`;
+    ctx.fillText("当前学期尚未缓存教务考试，登录教务后可加入考试场次与考试周信息。", x0 + 8, y + 98);
+  }
+  y += 136 + 24;
+  void y;
+
+  ctx.fillStyle = P.muted;
+  ctx.font = `500 24px ${FONT}`;
+  ctx.fillText("信大校园 · 非官方学生工具 · 数据仅本机生成", x0, H - 42);
+  return canvas;
+}
+
 /** 分享 Canvas 图片：Android 原生分享面板优先，网页版回退为下载 PNG。 */
 export function shareCardCanvas(canvas, fileName, text = "") {
   let dataUrl = "";

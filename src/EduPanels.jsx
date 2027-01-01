@@ -9,6 +9,8 @@ import {
   Search,
   Download,
   Share2,
+  AlertTriangle,
+  ChevronDown,
 } from "lucide-react";
 import {
   eduQuery,
@@ -23,10 +25,13 @@ import {
   termCodeFor,
 } from "./edu-data.js";
 import { buildExamsIcs, saveTextFile, backupFileName } from "./backup.js";
-import { planTargetGpa, shortTermLabel } from "./gpa-plan.js";
+import { planTargetGpa, simulateRetake, shortTermLabel } from "./gpa-plan.js";
+import { buildAcademicSummary, gpaDeltaText } from "./academic-summary.js";
+import { analyzeExamSchedule } from "./exam-insights.js";
 import { buildScoreCard, shareCardCanvas } from "./shareCard.js";
 import { courseTerms, id, stamp, md, wd, diff } from "./campus";
 import { when } from "./format.js";
+import { normalizeExamLead } from "./reminder-prefs.js";
 
 const SCORE_STALE = 10 * 60 * 1000;
 
@@ -96,8 +101,12 @@ export function ScoresPanel({ ctx }) {
   const [onlyRisk, setOnlyRisk] = useState(false);
   const [targetGpa, setTargetGpa] = useState("3.8");
   const [plannedCredits, setPlannedCredits] = useState("20");
+  const [retakeKey, setRetakeKey] = useState("0");
+  const [retakeGp, setRetakeGp] = useState("3.0");
   const [shareDetails, setShareDetails] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const summary = useMemo(() => summarizeScores(rows), [rows]);
+  const academic = useMemo(() => buildAcademicSummary(rows), [rows]);
 
   const kw = q.trim().toLowerCase();
   const filteredTerms = useMemo(
@@ -132,6 +141,22 @@ export function ScoresPanel({ ctx }) {
         plannedCredits,
       }),
     [summary, targetGpa, plannedCredits],
+  );
+  const riskRows = useMemo(
+    () => rows.filter((r) => isRiskScore(r) && parseFloat(r.credit) > 0),
+    [rows],
+  );
+  const retakeIndex =
+    retakeKey !== "" && riskRows[Number(retakeKey)] ? retakeKey : "0";
+  const retakeRecord = riskRows[Number(retakeIndex)] || null;
+  const retakePlan = useMemo(
+    () =>
+      simulateRetake({
+        summary,
+        record: retakeRecord,
+        newGradePoint: retakeGp,
+      }),
+    [summary, retakeRecord, retakeGp],
   );
 
   function shareSummary() {
@@ -264,6 +289,89 @@ export function ScoresPanel({ ctx }) {
             </div>
           </div>
 
+          {academic && (
+            <div className="card academicCard">
+              <div className="academicHead">
+                <b>学期学业摘要</b>
+                <small>
+                  共 {academic.termsCount} 个学期
+                  {academic.latestTerm ? " · " + formatScoreTerm(academic.latestTerm.term) : ""}
+                </small>
+              </div>
+              <div className="academicGrid">
+                <div>
+                  <small>最新学期绩点</small>
+                  <b>{academic.latestTerm?.gpa ?? "—"}</b>
+                  <em
+                    className={
+                      academic.delta > 0 ? "up" : academic.delta < 0 ? "down" : ""
+                    }
+                  >
+                    {gpaDeltaText(academic.delta)}
+                  </em>
+                </div>
+                <div>
+                  <small>已获学分</small>
+                  <b>{academic.credits.passed}</b>
+                  <em>
+                    共修 {academic.credits.total} 学分
+                    {academic.failedCount ? " · 未通过 " + academic.failedCount + " 门" : ""}
+                  </em>
+                </div>
+              </div>
+              {(academic.best || academic.worst) && (
+                <div className="academicCourses">
+                  {academic.best && (
+                    <span>
+                      <small>最高绩点课程</small>
+                      <b>{academic.best.name}</b>
+                      <em>
+                        绩点 {academic.best.gradePoint}
+                        {academic.best.scoreText ? " · " + academic.best.scoreText : ""}
+                      </em>
+                    </span>
+                  )}
+                  {academic.worst && (
+                    <span>
+                      <small>待提升课程</small>
+                      <b>{academic.worst.name}</b>
+                      <em>
+                        绩点 {academic.worst.gradePoint}
+                        {academic.worst.scoreText ? " · " + academic.worst.scoreText : ""}
+                      </em>
+                    </span>
+                  )}
+                </div>
+              )}
+              {academic.distribution.length > 0 && (
+                <div className="academicDist">
+                  <div className="academicDistBar" aria-hidden="true">
+                    {academic.distribution.map((b) => (
+                      <i
+                        key={b.key}
+                        className={"dist-" + b.key}
+                        style={{ flex: b.count }}
+                      />
+                    ))}
+                  </div>
+                  <div className="academicDistLegend">
+                    {academic.distribution.map((b) => (
+                      <span key={b.key}>
+                        <i className={"dist-" + b.key} />
+                        {b.label} · {b.count} 门
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {academic.riskCount > 0 && (
+                <small className="academicRisk">
+                  含重修 / 补考 / 重考记录 {academic.riskCount} 门
+                </small>
+              )}
+            </div>
+          )}
+
           {trend.length >= 2 && (
             <div className="card eduTrendCard">
               <div className="eduTrendHead">
@@ -286,6 +394,23 @@ export function ScoresPanel({ ctx }) {
             </div>
           )}
 
+          <button
+            type="button"
+            className={"eduToolsToggle" + (toolsOpen ? " open" : "")}
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((v) => !v)}
+          >
+            <span className="grow">
+              <b>学业工具</b>
+              <small>
+                目标绩点规划
+                {riskRows.length > 0 ? " · 重修绩点模拟" : ""}
+              </small>
+            </span>
+            <ChevronDown size={16} />
+          </button>
+          {toolsOpen && (
+            <div className="eduToolsBody">
           <div className="card gpaPlanCard">
             <div className="gpaPlanHead">
               <b>目标绩点规划</b>
@@ -323,6 +448,57 @@ export function ScoresPanel({ ctx }) {
               规划结果按学分加权估算，仅供参考；实际绩点以教务成绩与学校规则为准。
             </small>
           </div>
+
+          {riskRows.length > 0 && (
+            <div className="card gpaPlanCard">
+              <div className="gpaPlanHead">
+                <b>重修绩点模拟</b>
+                <small>选择未通过 / 重修课程，估算重修后的加权绩点</small>
+              </div>
+              <div className="gpaPlanInputs">
+                <label>
+                  课程
+                  <select
+                    value={retakeIndex}
+                    onChange={(e) => setRetakeKey(e.target.value)}
+                    aria-label="选择重修课程"
+                  >
+                    {riskRows.map((r, i) => (
+                      <option key={(r.code || r.name) + r.term + i} value={String(i)}>
+                        {r.name}
+                        {r.score ? "（" + r.score + "）" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  预期绩点
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max="5"
+                    step="0.1"
+                    value={retakeGp}
+                    onChange={(e) => setRetakeGp(e.target.value)}
+                  />
+                </label>
+              </div>
+              <p className={"gpaPlanResult" + (retakePlan.ok ? "" : " bad")}>
+                {retakePlan.message}
+              </p>
+              <small className="gpaPlanNote">
+                仅按加权绩点粗略估算，具体重修成绩以教务和学校规定为准。
+              </small>
+            </div>
+          )}
+            </div>
+          )}
+          {!toolsOpen && (
+            <p className="manageHint eduToolsHint">
+              目标绩点规划与重修绩点模拟已收进「学业工具」，点按展开即可使用。
+            </p>
+          )}
 
           <div className="eduShareRow">
             <label className="roomToggle">
@@ -477,7 +653,15 @@ export function ExamsPanel({ ctx }) {
   const defaultCode = termCodeFor(ctx.term) || termCodeFor(ctx.today);
   const [termCode, setTermCode] = useState(defaultCode);
   const cache = ctx.data.eduExams;
+  const examLead = normalizeExamLead(ctx.data.examLead);
   const rows = cache?.term === termCode ? cache?.rows || [] : [];
+  const examPlan = useMemo(
+    () => analyzeExamSchedule(rows, ctx.today, ctx.now),
+    [rows, ctx.today, ctx.now],
+  );
+  const [planExpanded, setPlanExpanded] = useState(false);
+  const planGroups = examPlan ? examPlan.groups.filter((g) => g.upcoming) : [];
+  const shownPlanGroups = planExpanded ? planGroups : planGroups.slice(0, 2);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [errorDetail, setErrorDetail] = useState("");
@@ -518,23 +702,44 @@ export function ExamsPanel({ ctx }) {
   );
 
   function remindFor(list) {
-    const tasks = [...(ctx.data.tasks || [])];
+    const tasks = (ctx.data.tasks || []).map((t) => ({ ...t }));
     let added = 0;
+    let updated = 0;
     for (const exam of list) {
-      const at = stamp(exam.date, exam.start) - 45 * 60000;
+      const examAt = stamp(exam.date, exam.start);
+      const at = examAt - examLead * 60000;
       if (!(at > Date.now())) continue;
       const title = exam.name + " 考试";
-      if (tasks.some((t) => !t.done && t.kind === "考试" && t.title === title && t.at === at))
+      const examRef = exam.date + "|" + exam.start + "|" + exam.name;
+      const existing = tasks.find(
+        (t) =>
+          t &&
+          !t.done &&
+          t.kind === "考试" &&
+          t.title === title &&
+          (t.examRef === examRef ||
+            (Number.isFinite(Number(t.at)) && Math.abs(Number(t.at) - examAt) <= 4 * 3600000)),
+      );
+      if (existing) {
+        if (Number(existing.at) !== at || existing.examRef !== examRef) {
+          existing.at = at;
+          existing.examRef = examRef;
+          updated++;
+        }
         continue;
-      tasks.unshift({ id: id(), kind: "考试", title, at });
+      }
+      tasks.unshift({ id: id(), kind: "考试", title, at, examRef });
       added++;
     }
-    if (!added) {
+    if (!added && !updated) {
       ctx.tip("这些考试已加入提醒，或考试时间已过");
       return;
     }
     ctx.update({ tasks });
-    ctx.tip("已加入 " + added + " 条考试提醒（提前 45 分钟）");
+    const parts = [];
+    if (added) parts.push("加入 " + added + " 条");
+    if (updated) parts.push("更新 " + updated + " 条");
+    ctx.tip("已" + parts.join("、") + "考试提醒（提前 " + examLead + " 分钟）");
   }
 
   return (
@@ -591,6 +796,80 @@ export function ExamsPanel({ ctx }) {
         <div className="card blank" role="status">
           <RefreshCw size={17} className="spin" />
           正在读取考试安排…
+        </div>
+      )}
+
+      {rows.length > 0 && examPlan && (
+        <div className="card examPlanCard">
+          <div className="examPlanHead">
+            <b>考试周视图</b>
+            <small>
+              {examPlan.next
+                ? "最近一场 " +
+                  md(examPlan.next.date) +
+                  " " +
+                  wd(examPlan.next.date) +
+                  " · " +
+                  (diff(examPlan.next.date, ctx.today) === 0
+                    ? "今天"
+                    : diff(examPlan.next.date, ctx.today) + " 天后")
+                : "暂无后续考试"}
+            </small>
+          </div>
+          {shownPlanGroups.map((g) => (
+              <div
+                className={"examPlanDay" + (g.date === ctx.today ? " today" : "")}
+                key={g.date}
+              >
+                <span className="examPlanDate">
+                  <b>{md(g.date)}</b>
+                  <small>{wd(g.date)}</small>
+                </span>
+                <span className="grow examPlanList">
+                  {g.exams.map((e) => (
+                    <small key={e.id}>
+                      <b>
+                        {e.start}–{e.end}
+                      </b>{" "}
+                      {e.name}
+                    </small>
+                  ))}
+                  {g.warnings.map((w, i) => (
+                    <em className="examWarn" key={i}>
+                      <AlertTriangle size={12} />
+                      {w.text}
+                    </em>
+                  ))}
+                </span>
+                <em className={"examCount" + (g.multi ? " multi" : "")}>
+                  {g.multi ? g.count + " 场" : "1 场"}
+                </em>
+              </div>
+            ))}
+          {planGroups.length > 2 && (
+            <button
+              type="button"
+              className="soft examPlanMoreBtn"
+              aria-expanded={planExpanded}
+              onClick={() => setPlanExpanded((v) => !v)}
+            >
+              {planExpanded
+                ? "收起考试安排"
+                : "展开其余 " + (planGroups.length - 2) + " 天考试"}
+            </button>
+          )}
+          {examPlan.examWeek && (
+            <small className="examPlanMeta">
+              考试周从 {md(examPlan.examWeek.start)} 开始 ·{" "}
+              {examPlan.examWeek.daysLeft <= 0
+                ? "本周进行中"
+                : examPlan.examWeek.daysLeft + " 天后开始"}{" "}
+              · 后续 {examPlan.upcomingCount} 场
+              {examPlan.conflictCount
+                ? " · " + examPlan.conflictCount + " 处冲突 / 连场提醒"
+                : ""}
+            </small>
+          )}
         </div>
       )}
 
@@ -660,7 +939,7 @@ export function ExamsPanel({ ctx }) {
                 {!past && (
                   <button className="soft eduExamRemindBtn" onClick={() => remindFor([exam])}>
                     <Check size={14} />
-                    加入提醒（提前 45 分钟）
+                    加入提醒（提前 {examLead} 分钟）
                   </button>
                 )}
               </div>

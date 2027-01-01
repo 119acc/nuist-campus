@@ -49,4 +49,16 @@
         android:text="打开 App 同步考试"
         android:textColor="#62738C"
         android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/exam_widget_next"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="下一场考试"
+        android:textColor="#62738C"
+        android:textSize="10sp"
+        android:visibility="gone" />
 </LinearLayout>

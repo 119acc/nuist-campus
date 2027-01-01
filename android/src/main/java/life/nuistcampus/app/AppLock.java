@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -29,7 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class AppLock {
     private static final String PREFS = "app_lock_prefs";
     private static final String KEY_ENABLED = "enabled";
-    private static final long RELOCK_MS = 30_000L;
+    private static final String KEY_RELOCK_MS = "relock_ms";
+    private static final String KEY_SECURE_FLAG = "secure_flag";
+    private static final long DEFAULT_RELOCK_MS = 30_000L;
 
     private final MainActivity host;
     private View overlay;
@@ -53,6 +56,37 @@ final class AppLock {
         return prefs().getBoolean(KEY_ENABLED, false);
     }
 
+    long relockMs() {
+        long v = prefs().getLong(KEY_RELOCK_MS, DEFAULT_RELOCK_MS);
+        return (v == 0L || v == 30_000L || v == 60_000L || v == 300_000L) ? v : DEFAULT_RELOCK_MS;
+    }
+
+    boolean setLockDelay(int ms) {
+        if (!(ms == 0 || ms == 30000 || ms == 60000 || ms == 300000)) return false;
+        prefs().edit().putLong(KEY_RELOCK_MS, (long) ms).apply();
+        return true;
+    }
+
+    boolean secureFlag() {
+        return prefs().getBoolean(KEY_SECURE_FLAG, false);
+    }
+
+    boolean setSecureFlag(boolean on) {
+        prefs().edit().putBoolean(KEY_SECURE_FLAG, on).apply();
+        host.runOnUiThread(() -> applySecureFlag(on && enabled()));
+        return true;
+    }
+
+    private void applySecureFlag(boolean on) {
+        try {
+            if (on) {
+                host.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            } else {
+                host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+        } catch (Exception ignored) {}
+    }
+
     /** 是否有可用的锁屏密码 / 生物识别能力。 */
     boolean available() {
         try {
@@ -70,10 +104,14 @@ final class AppLock {
         if (on && !available()) return false;
         prefs().edit().putBoolean(KEY_ENABLED, on).apply();
         if (on) {
-            // 刚在设置页开启时不立刻弹验证，离开超过 30 秒或下次启动再验证。
+            // 刚在设置页开启时不立刻弹验证，下次启动或离开达到延迟时间后再验证。
             backgroundAt = SystemClock.elapsedRealtime();
+            host.runOnUiThread(() -> applySecureFlag(secureFlag()));
         } else {
-            host.runOnUiThread(this::dismiss);
+            host.runOnUiThread(() -> {
+                applySecureFlag(false);
+                dismiss();
+            });
         }
         return true;
     }
@@ -84,12 +122,14 @@ final class AppLock {
 
     void onActivityStarted(boolean coldStart) {
         if (!enabled()) return;
+        applySecureFlag(secureFlag());
         if (coldStart) {
             backgroundAt = SystemClock.elapsedRealtime();
             lockNow();
             return;
         }
-        if (!showing.get() && backgroundAt > 0 && SystemClock.elapsedRealtime() - backgroundAt > RELOCK_MS) {
+        if (!showing.get() && backgroundAt > 0
+            && SystemClock.elapsedRealtime() - backgroundAt > relockMs()) {
             lockNow();
         }
     }

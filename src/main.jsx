@@ -8,7 +8,25 @@ import { load, save } from "./store";
 import { id, schedule, termFor, dateKey, md, wd, add } from "./campus";
 import { buildWidgetTimeline } from "./widget-timeline.js";
 import { buildExamWidgetPayload } from "./exam-widget.js";
+import { buildWeekWidgetPayload } from "./week-widget.js";
+import { maybeAutoBackup } from "./local-backups.js";
+import { APP_VERSION } from "./version";
+import {
+  checkLatestRelease,
+  readUpdateAttempt,
+  markUpdateAttempt,
+  shouldAutoCheck,
+  writeUpdateCache,
+} from "./update-check.js";
 import { reminders, alarmWindow, hasDue, overdueAlarms, permission, alertNow } from "./reminders";
+import {
+  snoozeTaskList,
+  snoozeNoticeReminderList,
+  snoozeParcelReminderList,
+  snoozeLabel,
+} from "./reminder-actions.js";
+import { advanceRecurringTask, normalizeRepeat } from "./recurrence.js";
+import { when } from "./format.js";
 import { lifeApps, launchLifeApp, installedLifePackages } from "./adapters";
 import { fetchNotices } from "./official";
 import { fetchSchoolCalendar } from "./calendar-sync";
@@ -22,6 +40,7 @@ const titles = {
   import: "导入课表",
   term: "校历与教学周",
   course: "添加课程",
+  taskEdit: "编辑提醒",
   event: "课程详情",
   move: "单次调课",
   manage: "课程管理",
@@ -29,6 +48,10 @@ const titles = {
   groupEdit: "整门课设置",
   backup: "备份与导出",
   settings: "设置",
+  security: "隐私与安全",
+  dataUpdate: "数据与更新",
+  homeLayout: "首页布局",
+  termReport: "学期报告",
   library: "图书馆助手",
   guide: "学业办事指南",
   guideItem: "办事指南详情",
@@ -45,13 +68,15 @@ const titles = {
   history: "最近访问",
   alerts: "提醒中心",
   task: "新建提醒",
-  privacy: "本地数据与隐私",
+  privacy: "隐私与数据",
   about: "数据来源与关于",
   confirm: "确认操作",
   scores: "成绩查询",
   exams: "考试安排",
   empty: "空教室查询",
   places: "校园常用地点",
+  privacyData: "隐私与数据",
+  search: "全局搜索",
   onboard: "欢迎使用",
 };
 
@@ -62,6 +87,7 @@ function App({ seed }) {
   let [data, set] = useState(seed),
     [now, tick] = useState(Date.now),
     [page, tab] = useState(0),
+    [pageDir, setPageDir] = useState(1),
     [stack, push] = useState([]),
     [selected, select] = useState(dateKey(new Date())),
     [themeMode, setThemeMode] = useState("light"),
@@ -77,6 +103,8 @@ function App({ seed }) {
     lastAlarms = useRef(""),
     lastWidget = useRef(""),
     lastExamWidget = useRef(""),
+    lastWeekWidget = useRef(""),
+    lastAutoBackup = useRef(0),
     lastShortcut = useRef(""),
     calendarFetch = useRef(null),
     lastBarsMode = useRef(""),
@@ -164,7 +192,7 @@ function App({ seed }) {
     () => skipRestDays(all, data.calendar),
     [all, data.calendar],
   );
-  let alarms = useMemo(() => reminders(data, classes), [data, classes]);
+  let alarms = useMemo(() => reminders(data, classes), [data, classes, today]);
   let due = hasDue(alarms, now, data.ackAlarmsAt);
   let top = stack[stack.length - 1];
   function tip(s) {
@@ -214,6 +242,7 @@ function App({ seed }) {
     if (message) tip(message);
   }
   function go(i, date) {
+    if (i !== page) setPageDir(i > page ? 1 : -1);
     if (i === 1) select(date || today);
     tab(i);
     window.scrollTo(0, 0);
@@ -390,6 +419,16 @@ function App({ seed }) {
     }
   }
   function completeTask(taskId) {
+    const target = (dataRef.current.tasks || []).find((t) => t.id === taskId);
+    if (target && normalizeRepeat(target.repeat)) {
+      const next = advanceRecurringTask(target, Date.now());
+      set((d) => ({
+        ...d,
+        tasks: (d.tasks || []).map((t) => (t.id === taskId ? next : t)),
+      }));
+      tip(next.done ? "已完成本次，重复提醒已结束" : "已完成本次，下次 " + when(next.at));
+      return;
+    }
     set((d) => ({
       ...d,
       tasks: (d.tasks || []).map((t) => (t.id === taskId ? { ...t, done: true } : t)),
@@ -418,6 +457,27 @@ function App({ seed }) {
     }));
     tip("已取消该包裹的提醒");
   }
+  function snoozeTask(taskId, minutes) {
+    const nowMs = Date.now();
+    set((d) => ({ ...d, tasks: snoozeTaskList(d.tasks, taskId, nowMs, minutes) }));
+    tip("已稍后提醒 · " + snoozeLabel(minutes) + "后");
+  }
+  function snoozeNoticeReminder(reminderId, minutes) {
+    const nowMs = Date.now();
+    set((d) => ({
+      ...d,
+      noticeReminders: snoozeNoticeReminderList(d.noticeReminders, reminderId, nowMs, minutes),
+    }));
+    tip("已稍后提醒 · " + snoozeLabel(minutes) + "后");
+  }
+  function snoozeParcelReminder(parcelId, minutes) {
+    const nowMs = Date.now();
+    set((d) => ({
+      ...d,
+      parcels: snoozeParcelReminderList(d.parcels, parcelId, nowMs, minutes),
+    }));
+    tip("已稍后提醒 · " + snoozeLabel(minutes) + "后");
+  }
   function addQuickTask(title, kind, offsetMs) {
     permission().catch(() => {});
     set((d) => ({
@@ -431,6 +491,7 @@ function App({ seed }) {
     if (route.startsWith("tab:")) {
       const idx = { home: 0, schedule: 1, campus: 2, profile: 3 }[route.slice(4)];
       if (idx !== undefined) {
+        if (idx !== page) setPageDir(idx > page ? 1 : -1);
         if (idx === 1) select(dateKey(new Date()));
         tab(idx);
         window.scrollTo(0, 0);
@@ -439,6 +500,7 @@ function App({ seed }) {
     }
     if (route.startsWith("schedule:")) {
       const date = route.slice(9);
+      if (page !== 1) setPageDir(1 >= page ? 1 : -1);
       select(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : dateKey(new Date()));
       tab(1);
       window.scrollTo(0, 0);
@@ -447,9 +509,22 @@ function App({ seed }) {
     if (route.startsWith("panel:")) {
       const kind = route.slice(6);
       if (
-        ["parcels", "alerts", "empty", "scores", "exams", "places", "backup", "settings"].includes(
-          kind,
-        )
+        [
+          "parcels",
+          "alerts",
+          "empty",
+          "scores",
+          "exams",
+          "places",
+          "backup",
+          "settings",
+          "security",
+          "dataUpdate",
+          "search",
+          "term",
+          "termReport",
+          "homeLayout",
+        ].includes(kind)
       ) {
         push([{ kind }]);
         return;
@@ -536,10 +611,15 @@ function App({ seed }) {
     clearDoneTasks,
     removeNoticeReminder,
     cancelParcelReminder,
+    snoozeTask,
+    snoozeNoticeReminder,
+    snoozeParcelReminder,
     addQuickTask,
     due,
     alarms,
     confirm: (message, action) => open("confirm", { message, action }),
+    replace: (kind, x) => push([{ kind, x }]),
+    closePanels: () => push([]),
   };
   useEffect(() => {
     let i = setInterval(() => tick(Date.now()), 4000);
@@ -623,6 +703,54 @@ function App({ seed }) {
       bridge.updateExamWidget(payload);
     } catch {}
   }, [data.eduExams, today]);
+  // 本周课表小组件：推送整周 7 天概览与每天课程，原生按日期选取当天并高亮。
+  useEffect(() => {
+    const bridge = window.Connect;
+    if (!bridge?.updateWeekWidget) return;
+    const payload = buildWeekWidgetPayload({
+      courses: data.courses,
+      classes,
+      calendar: data.calendar,
+      term,
+      now: Date.now(),
+    });
+    if (payload === lastWeekWidget.current) return;
+    lastWeekWidget.current = payload;
+    try {
+      bridge.updateWeekWidget(payload);
+    } catch {}
+  }, [classes, data.courses, data.calendar, today, term]);
+  // 本地自动滚动备份：数据变动后延迟触发，每天最多一次，仅保留最近 3 份。
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (lastAutoBackup.current && Date.now() - lastAutoBackup.current < 60000) return;
+      lastAutoBackup.current = Date.now();
+      maybeAutoBackup(dataRef.current).catch(() => {});
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [
+    data.courses,
+    data.parcels,
+    data.tasks,
+    data.noticeReminders,
+    data.savedNotices,
+    data.calendar,
+  ]);
+  // 启动时自动检查更新：每天最多一次，静默写入缓存，有更新时在「我的 → 设置」提示。
+  useEffect(() => {
+    if (data.autoUpdateCheck === false) return;
+    if (!shouldAutoCheck(readUpdateAttempt(), Date.now())) return;
+    markUpdateAttempt();
+    let alive = true;
+    checkLatestRelease(APP_VERSION)
+      .then((info) => {
+        if (alive) writeUpdateCache(info);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [data.autoUpdateCheck]);
   // 动态快捷方式：长按图标直接进课表（随当前时间更新标签）。
   useEffect(() => {
     const bridge = window.Connect;
@@ -748,7 +876,11 @@ function App({ seed }) {
   let Page = [Home, Schedule, Campus, Profile][page];
   return (
     <>
-      <main className="pageMain" inert={!!top}>
+      <main
+        key={page}
+        className={"pageMain page-in-" + (pageDir > 0 ? "right" : "left")}
+        inert={!!top}
+      >
         <Page ctx={ctx} />
       </main>
       <nav inert={!!top} className={keyboard ? "kbdHide" : ""}>

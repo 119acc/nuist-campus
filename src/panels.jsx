@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { ChevronRight, Check, ShieldCheck, Copy, MapPin, Pencil, Clock3, UserRound, CalendarDays } from "lucide-react";
+import React, { useState, useMemo } from "react";
+import { ChevronRight, Check, ShieldCheck, Copy, MapPin, Pencil, Clock3, UserRound, CalendarDays, ClipboardCheck } from "lucide-react";
 import { LibraryPanel, AcademicGuidePanel, GuideItemPanel, TransportPanel, HealthPanel } from "./CampusInfo";
 import { NoticeReminderPanel } from "./NoticeReminder";
 import { NoticeDetailPanel } from "./NoticeDetail.jsx";
@@ -21,9 +21,73 @@ import { ScoresPanel, ExamsPanel } from "./EduPanels.jsx";
 import { ClassroomsPanel } from "./ClassroomsPanel.jsx";
 import { PlacesPanel } from "./PlacesPanel.jsx";
 import { buildCourseCard, shareCardCanvas } from "./shareCard.js";
+import { SearchPanel } from "./SearchPanel.jsx";
+import { PrivacyHubPanel } from "./PrivacyPanel.jsx";
+import { SecurityPanel, DataUpdatePanel, HomeLayoutPanel } from "./SettingsSubPanels.jsx";
+import { TermReportPanel } from "./TermReportPanel.jsx";
+import {
+  COURSE_REMINDER_OPTIONS,
+  courseReminderKey,
+  courseLeadLabel,
+  setCourseReminderValue,
+} from "./reminder-prefs.js";
+import { buildScheduleStats } from "./schedule-stats.js";
+
+/** 单门课程提醒时间选择：按「学期|课程名」覆盖全局上课提醒。 */
+function CourseReminderSelect({ ctx, name, term }) {
+  const { data, update, tip } = ctx;
+  const key = courseReminderKey(term, name);
+  const map =
+    data.courseReminders &&
+    typeof data.courseReminders === "object" &&
+    !Array.isArray(data.courseReminders)
+      ? data.courseReminders
+      : {};
+  const has = Object.prototype.hasOwnProperty.call(map, key);
+  const value = has ? String(map[key]) : "";
+  const globalLead = [5, 10, 15, 30].includes(Number(data.lead))
+    ? Number(data.lead)
+    : 0;
+  return (
+    <label className="line courseReminderRow">
+      <Clock3 size={18} />
+      <span className="grow">
+        本课程提醒
+        <small>{courseLeadLabel(value, globalLead)}</small>
+      </span>
+      <select
+        value={value}
+        aria-label="本课程提醒时间"
+        onChange={(e) => {
+          const raw = e.target.value;
+          update({
+            courseReminders: setCourseReminderValue(data.courseReminders, key, raw),
+          });
+          tip(
+            raw === ""
+              ? "已恢复跟随全局提醒"
+              : raw === "-1"
+                ? "已关闭这门课的提醒"
+                : "本课程已设置为提前 " + raw + " 分钟提醒",
+          );
+        }}
+      >
+        {COURSE_REMINDER_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.value === ""
+              ? globalLead
+                ? "跟随全局（提前 " + globalLead + " 分钟）"
+                : "跟随全局（关闭）"
+              : o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function ManagePanel({ ctx }) {
-  const { data, term, open } = ctx;
+  const { data, term, open, classes, today } = ctx;
   const [scope, setScope] = useState("current");
   const currentTerm = String(term || "");
   const inCurrent = (c) => !c.term || String(c.term) === currentTerm;
@@ -32,6 +96,10 @@ function ManagePanel({ ctx }) {
   const groups = groupCourses(scoped);
   const archived = uniqueCourseCount(data.courses.filter((c) => !inCurrent(c)));
   const pendingParcels = data.parcels.filter((p) => p.status === "待取件").length;
+  const stats = useMemo(
+    () => buildScheduleStats({ classes, term: currentTerm, today }),
+    [classes, currentTerm, today],
+  );
   return (
     <>
       <div className="scopeTabs" role="tablist" aria-label="学期范围">
@@ -58,6 +126,55 @@ function ManagePanel({ ctx }) {
             (archived ? `，另有 ${archived} 门旧学期课程已归档` : "")
           : `共 ${groups.length} 门课（含旧学期归档）`}
       </p>
+      {scope === "current" && stats.total > 0 && (
+        <div className="card scheduleStatsCard">
+          <div className="scheduleStatsHead">
+            <b>学期课表统计</b>
+            <small>
+              本学期 {stats.uniqueCourses} 门课 · 共 {stats.total} 节
+            </small>
+          </div>
+          <div className="scheduleStatsGrid">
+            <div>
+              <small>本周</small>
+              <b>{stats.thisWeek}</b>
+              <em>节</em>
+            </div>
+            <div>
+              <small>早八</small>
+              <b>{stats.early}</b>
+              <em>节</em>
+            </div>
+            <div>
+              <small>最忙</small>
+              <b>{stats.busiest ? stats.busiest.label : "—"}</b>
+              <em>{stats.busiest ? stats.busiest.count + " 节" : "暂无"}</em>
+            </div>
+          </div>
+          <div className="scheduleStatsBars" aria-hidden="true">
+            {stats.counts.map((n, i) => (
+              <span key={i}>
+                <i
+                  style={{
+                    height:
+                      Math.max(4, Math.round((n / Math.max(1, stats.busiest?.count || 1)) * 100)) + "%",
+                  }}
+                />
+                <small>{"一二三四五六日"[i]}</small>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        className="soft termReportEntryBtn"
+        onClick={() => open("termReport")}
+      >
+        <ClipboardCheck size={16} />
+        学期报告 · 汇总课表、成绩与考试
+        <ChevronRight size={15} />
+      </button>
       {!groups.length && <p>尚未添加课程</p>}
       <div className="groupList">
         {groups.map((g) => (
@@ -137,6 +254,9 @@ function CourseGroupPanel({ ctx, x }) {
             <ChevronRight size={16} />
           </button>
         ))}
+      </div>
+      <div className="card courseReminderCard">
+        <CourseReminderSelect ctx={ctx} name={name} term={term} />
       </div>
       <div className="row">
         <button
@@ -296,6 +416,10 @@ function CourseDetailPanel({ ctx, x }) {
             <b>{weeksLabel}</b>
           </span>
         </div>
+      </div>
+
+      <div className="card courseReminderCard">
+        <CourseReminderSelect ctx={ctx} name={x.name} term={x.term} />
       </div>
 
       <div className="courseProgress">
@@ -604,6 +728,18 @@ function Panel({ ctx, kind, x }) {
       return <BackupPanel ctx={ctx} />;
     case "settings":
       return <SettingsPanel ctx={ctx} />;
+    case "security":
+      return <SecurityPanel ctx={ctx} />;
+    case "dataUpdate":
+      return <DataUpdatePanel ctx={ctx} />;
+    case "homeLayout":
+      return <HomeLayoutPanel ctx={ctx} />;
+    case "termReport":
+      return <TermReportPanel ctx={ctx} />;
+    case "search":
+      return <SearchPanel ctx={ctx} />;
+    case "privacyData":
+      return <PrivacyHubPanel ctx={ctx} />;
     case "library":
       return <LibraryPanel ctx={ctx} />;
     case "guide":
@@ -713,6 +849,8 @@ function Panel({ ctx, kind, x }) {
       return <NoticeSettings ctx={ctx} />;
     case "task":
       return <TaskForm ctx={ctx} kind={x || "日程"} />;
+    case "taskEdit":
+      return <TaskForm ctx={ctx} task={x} />;
     case "history":
       return (
         <>
@@ -734,33 +872,7 @@ function Panel({ ctx, kind, x }) {
     case "alerts":
       return <AlertsPanel ctx={ctx} />;
     case "privacy":
-      return (
-        <>
-          <p>
-            信大校园是独立开发的校园工具，非学校官方应用。课表、包裹、访问记录及通知缓存均保存在当前设备本地加密存储中；清除应用或浏览器数据会将这些内容删除。
-          </p>
-          <p>
-            校园地图与通知公告直接读取学校官网公开页面，通知内容以官网原文为准；打开外部链接后适用对应网站的隐私政策。取件通知仅在授权后于手机本地识别，不会上传取件码或运单号。应用不读取、不保存统一身份认证账号密码。
-          </p>
-          <p>
-            Android 版「清除全部本地数据」还会一并清除教务窗口登录 Cookie、取件通知监听缓存和已排好的系统提醒。
-          </p>
-          <button
-            className="danger"
-            onClick={() =>
-              confirm(
-                "永久删除本机课表、包裹、记录、提醒、偏好及教务登录态？此操作无法撤销。",
-                () => {
-                  window.Connect?.setParcelOptions?.(false, false, true);
-                  erase();
-                },
-              )
-            }
-          >
-            清除全部本地数据
-          </button>
-        </>
-      );
+      return <PrivacyHubPanel ctx={ctx} />;
     case "about":
       return (
         <>

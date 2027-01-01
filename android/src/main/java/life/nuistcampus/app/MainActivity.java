@@ -697,16 +697,42 @@ public class MainActivity extends Activity {
                 ExamWidgetProvider.push(MainActivity.this,o.toString());
             }catch(Exception ignored){}
         }
+        @JavascriptInterface public void updateWeekWidget(String json){
+            if(json==null||json.length()>160000)return;
+            try{
+                JSONObject o=new JSONObject(json);
+                WeekTimetableWidgetProvider.push(MainActivity.this,o.toString());
+            }catch(Exception ignored){}
+        }
         @JavascriptInterface public boolean appLockEnabled(){return appLock!=null&&appLock.enabled();}
         @JavascriptInterface public boolean appLockAvailable(){return appLock!=null&&appLock.available();}
         @JavascriptInterface public boolean setAppLock(boolean enabled){return appLock!=null&&appLock.setEnabled(enabled);}
         @JavascriptInterface public void lockAppNow(){if(appLock!=null)runOnUiThread(()->appLock.lockNow());}
+        @JavascriptInterface public int appLockDelay(){return appLock==null?30000:(int)appLock.relockMs();}
+        @JavascriptInterface public boolean setAppLockDelay(int ms){return appLock!=null&&appLock.setLockDelay(ms);}
+        @JavascriptInterface public boolean appLockSecureFlag(){return appLock!=null&&appLock.secureFlag();}
+        @JavascriptInterface public boolean setAppLockSecureFlag(boolean on){return appLock!=null&&appLock.setSecureFlag(on);}
+        @JavascriptInterface public String updateChannel(){return UpdateManager.channel(MainActivity.this);}
+        @JavascriptInterface public boolean startUpdateDownload(String url,String fileName,String sha256,String size){
+            long expected=0;
+            try{expected=Long.parseLong(size==null?"":size.trim());}catch(Exception ignored){return false;}
+            return UpdateManager.start(MainActivity.this,url,fileName,sha256,expected);
+        }
+        @JavascriptInterface public String updateDownloadState(){return UpdateManager.stateJson();}
+        @JavascriptInterface public String installUpdate(){return UpdateManager.install(MainActivity.this);}
+        @JavascriptInterface public void resetUpdateState(){UpdateManager.reset(MainActivity.this);}
         /** 精确闹钟状态（Android 12+ 需要用户在系统设置中允许）。 */
         @JavascriptInterface public boolean exactAlarmStatus(){
             if(Build.VERSION.SDK_INT<31)return true;
             try{
                 AlarmManager am=getSystemService(AlarmManager.class);
                 return am!=null&&am.canScheduleExactAlarms();
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean notifyEnabled(){
+            try{
+                NotificationManager nm=getSystemService(NotificationManager.class);
+                return nm!=null&&nm.areNotificationsEnabled();
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public void requestExactAlarm(){
@@ -884,6 +910,15 @@ public class MainActivity extends Activity {
             try{ReminderScheduler.clear(MainActivity.this);}catch(Exception ignored){}
             try{NoticeWatch.configure(MainActivity.this,false,"[]");}catch(Exception ignored){}
             runOnUiThread(()->{
+                try{if(web!=null){web.clearCache(true);web.clearHistory();}}catch(Exception ignored){}
+            });
+        }
+        /** 仅退出教务 / 统一认证窗口的登录态与网页缓存，不影响课表、提醒、快递与其它本地数据。 */
+        @JavascriptInterface public void clearEduSession(){
+            try{CookieManager cm=CookieManager.getInstance();cm.removeAllCookies(null);cm.flush();}catch(Exception ignored){}
+            try{WebStorage.getInstance().deleteAllData();}catch(Exception ignored){}
+            runOnUiThread(()->{
+                try{closeEdu("已退出教务登录态");}catch(Exception ignored){}
                 try{if(web!=null){web.clearCache(true);web.clearHistory();}}catch(Exception ignored){}
             });
         }

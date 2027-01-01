@@ -62,7 +62,7 @@ import {
   time,
 } from "./campus";
 import { APP_VERSION } from "./version";
-import { checkLatestRelease, UPDATE_PAGE } from "./update-check.js";
+import { readUpdateCache, compareVersions } from "./update-check.js";
 import { NoticeEntry } from "./ParcelTools.jsx";
 import {
   activeTerm,
@@ -73,12 +73,18 @@ import {
 } from "./api-model";
 import { lifeApps, statuses } from "./adapters";
 import { CAMPUS_LINKS } from "./official";
-import { permission } from "./reminders";
+import { permission, pendingReminderCount } from "./reminders";
 import { PERIODS, GRID_ROWS, layoutWeek, shortRoom } from "./timetable";
 import { courseColorIndex } from "./colors";
-import { countdownText } from "./insights";
+import { countdownText, weekRhythmSummary } from "./insights";
 import { when } from "./format";
 import { WeekPulse } from "./ScheduleExtras.jsx";
+import { MORNING_BRIEF_OPTIONS, morningBriefLabel } from "./morning-brief.js";
+import { EXAM_LEAD_OPTIONS } from "./reminder-prefs.js";
+import { buildCalendarMilestones, milestoneCountdownText } from "./calendar-milestones.js";
+import { normalizeHomeLayout, hasMoreModules } from "./home-layout.js";
+import { taskDueAt } from "./recurrence.js";
+import { NotificationStatusRow, ReminderDiagnosticsCard } from "./ReminderHealth.jsx";
 
 const linkIcons = {
   map: Map,
@@ -205,6 +211,11 @@ function CalendarCard({ ctx }) {
   const cal = ctx.data.calendar;
   const insight = calendarInsight(cal, ctx.today);
   const restTip = restHint(cal, ctx.today);
+  const milestones = buildCalendarMilestones(
+    cal,
+    ctx.today,
+    ctx.data.eduExams?.rows || [],
+  );
   const head = insight
     ? calendarHeadline(insight)
     : (() => {
@@ -252,6 +263,17 @@ function CalendarCard({ ctx }) {
           <CalendarDays size={12} />
           {restTip.text}
         </small>
+      )}
+      {milestones.length > 0 && (
+        <div className="calMilestones">
+          {milestones.slice(0, 3).map((m) => (
+            <span className={"calMilestone " + m.kind} key={m.kind}>
+              <b>{m.title}</b>
+              <em>{milestoneCountdownText(m)}</em>
+              <small>{m.sub}</small>
+            </span>
+          ))}
+        </div>
       )}
     </button>
   );
@@ -344,6 +366,11 @@ function CountdownCard({ ctx }) {
 
 export function Home({ ctx }) {
   const { now, today, classes, data, open, go } = ctx;
+  const layout = normalizeHomeLayout(data.homeLayout);
+  const [showMore, setShowMore] = useState(false);
+  useEffect(() => {
+    setShowMore(layout.moreOpen);
+  }, [layout.moreOpen]);
   const todayRest = restName(data.calendar, today);
   const next = classes.find((c) => c.at > now);
   const current = classes.find((c) => c.at <= now && now < c.until);
@@ -351,16 +378,48 @@ export function Home({ ctx }) {
   const pending = data.parcels.filter((p) => p.status === "待取件");
   const transit = data.parcels.filter((p) => p.status === "运输中").length;
   const tasks = [
-    ...data.tasks.filter((t) => !t.done),
+    ...data.tasks.filter((t) => !t.done).map((t) => ({ ...t, at: taskDueAt(t) })),
     ...(data.noticeReminders || []),
   ]
     .sort((a, b) => a.at - b.at)
-    .slice(0, 3);
+    .slice(0, 2);
   const todayCourses = classes.filter((c) => c.on === today);
-  const shownToday = todayCourses.slice(0, 4);
+  const shownToday = todayCourses.slice(0, 3);
   const hour = new Date(now).getHours();
   const greeting =
     hour < 6 ? "夜深了" : hour < 11 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
+  const weekSummary = weekRhythmSummary(classes, monday(today), data.calendar, now);
+  const nextMilestone = buildCalendarMilestones(
+    data.calendar,
+    today,
+    data.eduExams?.rows || [],
+  )[0];
+  const hasMore = hasMoreModules(layout);
+  const moreTitle =
+    layout.week && layout.calendar && layout.countdown
+      ? "本周节奏 · 校历与节点 · 重要倒计时"
+      : layout.moreOrder
+          .filter((k) => layout[k])
+          .map((k) =>
+            k === "week" ? "本周节奏" : k === "calendar" ? "校历与节点" : "重要倒计时",
+          )
+          .join(" · ");
+  const moreSummary =
+    [
+      layout.week
+        ? weekSummary.total
+          ? "本周 " + weekSummary.total + " 节"
+          : weekSummary.freeDays === 7
+            ? "本周暂无课程"
+            : ""
+        : "",
+      layout.calendar && nextMilestone
+        ? nextMilestone.title + " " + milestoneCountdownText(nextMilestone)
+        : "",
+      layout.countdown && !layout.week && !layout.calendar ? "考试与截止倒计时" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "展开查看";
 
   return (
     <>
@@ -372,6 +431,13 @@ export function Home({ ctx }) {
           <small>NUIST CAMPUS</small>
           <h1>信大校园</h1>
         </div>
+        <button
+          className="circle"
+          aria-label="自定义首页布局"
+          onClick={() => open("homeLayout")}
+        >
+          <List size={18} />
+        </button>
         <button
           className={"circle alertBell" + (ctx.due ? " ringing" : "")}
           aria-label="提醒中心"
@@ -390,8 +456,19 @@ export function Home({ ctx }) {
         <span className="greetText">{greeting}</span>
       </div>
 
+      <button
+        className="homeSearch"
+        onClick={() => open("search")}
+        aria-label="全局搜索课程、通知、地点与功能"
+      >
+        <Search size={17} />
+        <span>搜索课程、通知、地点与功能</span>
+        <ChevronRight size={16} />
+      </button>
+
+      <div className="homeFlow">
       {todayRest && (
-        <div className="homeRestNotice">
+        <div className="homeRestNotice" style={{ order: -1 }}>
           <CalendarDays size={16} />
           <span className="grow">
             <b>今天校历休课 · {todayRest}</b>
@@ -402,6 +479,7 @@ export function Home({ ctx }) {
 
       <button
         className={"nextCard" + (hero ? "" : " empty") + (current ? " live" : "")}
+        style={{ order: 0 }}
         onClick={() =>
           hero
             ? go(1, hero.on)
@@ -410,12 +488,12 @@ export function Home({ ctx }) {
               : open("import")
         }
       >
-        <div className="nextTop">
-          <span className="nextLabel">
-            <i className={"nextPulse" + (current ? " on" : "")} />
-            {current ? "正在上课" : "下一节课"}
-          </span>
-          {hero && (
+        {hero && (
+          <div className="nextTop">
+            <span className="nextLabel">
+              <i className={"nextPulse" + (current ? " on" : "")} />
+              {current ? "正在上课" : "下一节课"}
+            </span>
             <span className="nextEta">
               {current
                 ? "距下课 " + until(hero.until - now)
@@ -423,8 +501,8 @@ export function Home({ ctx }) {
                   ? until(hero.at - now) + "后"
                   : Math.floor((hero.at - now) / 86400000) + " 天后"}
             </span>
-          )}
-        </div>
+          </div>
+        )}
         {hero ? (
           <>
             <div className="nextBody">
@@ -474,39 +552,27 @@ export function Home({ ctx }) {
         )}
       </button>
 
-      <WeekPulse ctx={ctx} />
-      <CalendarCard ctx={ctx} />
-      <CountdownCard ctx={ctx} />
+      {layout.courses && !todayRest && todayCourses.length > 0 && (
+        <div className="homeModule" style={{ order: layout.order.indexOf("courses") + 1 }}>
+          <Head action="打开课表" onClick={() => go(1, today)}>
+            今日课程 · 共 {todayCourses.length} 节
+          </Head>
+          <div className="card todayMore">
+            {shownToday.map((c) => (
+              <CourseRow ctx={ctx} c={c} key={c.id + c.on} onOpen={(ev) => go(1, ev.on)} />
+            ))}
+            {todayCourses.length > shownToday.length && (
+              <button className="soft moreCoursesBtn" onClick={() => go(1, today)}>
+                查看其余 {todayCourses.length - shownToday.length} 节课
+                <ArrowRight size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      <button className="parcelStrip parcelCard card" onClick={() => open("parcels")}>
-        <span className="parcelGlyph">
-          <Package size={21} />
-        </span>
-        <span className="grow">
-          <small>快递取件</small>
-          <b>
-            {pending.length
-              ? "待取 " + pending.length + " 件"
-              : transit
-                ? transit + " 件运输中"
-                : "暂无待取包裹"}
-          </b>
-          <em className="parcelSub">
-            {pending.length
-              ? [pending[0]?.address, pending[0]?.code ? "" : "取件码待补充"]
-                  .filter(Boolean)
-                  .join(" · ") || "点按查看取件码"
-              : "粘贴取件短信可自动识别取件码"}
-          </em>
-        </span>
-        {pending.length > 0 && pending[0]?.code ? (
-          <em className="codePill">{pending[0].code}</em>
-        ) : null}
-        <ChevronRight size={17} />
-      </button>
-
-      {tasks.length > 0 && (
-        <>
+      {layout.tasks && tasks.length > 0 && (
+        <div className="homeModule" style={{ order: layout.order.indexOf("tasks") + 1 }}>
           <Head action="提醒中心" onClick={() => open("alerts")}>
             待办提醒
           </Head>
@@ -526,27 +592,72 @@ export function Home({ ctx }) {
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
 
-      {!todayRest && todayCourses.length > 0 && (
-        <>
-          <Head action="打开课表" onClick={() => go(1, today)}>
-            今日课程 · 共 {todayCourses.length} 节
-          </Head>
-          <div className="card todayMore">
-            {shownToday.map((c) => (
-              <CourseRow ctx={ctx} c={c} key={c.id + c.on} onOpen={(ev) => go(1, ev.on)} />
-            ))}
-            {todayCourses.length > shownToday.length && (
-              <button className="soft moreCoursesBtn" onClick={() => go(1, today)}>
-                查看其余 {todayCourses.length - shownToday.length} 节课
-                <ArrowRight size={14} />
-              </button>
-            )}
-          </div>
-        </>
+      {layout.parcels && (pending.length > 0 || transit > 0) && (
+        <div className="homeModule" style={{ order: layout.order.indexOf("parcels") + 1 }}>
+          <button className="parcelStrip parcelCard card" onClick={() => open("parcels")}>
+            <span className="parcelGlyph">
+              <Package size={21} />
+            </span>
+            <span className="grow">
+              <small>快递取件</small>
+              <b>
+                {pending.length
+                  ? "待取 " + pending.length + " 件"
+                  : transit + " 件运输中"}
+              </b>
+              <em className="parcelSub">
+                {pending.length
+                  ? [pending[0]?.address, pending[0]?.code ? "" : "取件码待补充"]
+                      .filter(Boolean)
+                      .join(" · ") || "点按查看取件码"
+                  : "点按查看物流进度"}
+              </em>
+            </span>
+            {pending.length > 0 && pending[0]?.code ? (
+              <em className="codePill">{pending[0].code}</em>
+            ) : null}
+            <ChevronRight size={17} />
+          </button>
+        </div>
       )}
+
+      {hasMore && (
+        <div className="homeMoreWrap" style={{ order: 9 }}>
+          <button
+            type="button"
+            className={"homeMoreToggle" + (showMore ? " open" : "")}
+            aria-expanded={showMore}
+            onClick={() => setShowMore((v) => !v)}
+          >
+            <span className="homeMoreIcon">
+              <CalendarDays size={17} />
+            </span>
+            <span className="grow">
+              <b>{moreTitle}</b>
+              <small>{moreSummary}</small>
+            </span>
+            <ChevronDown size={17} />
+          </button>
+
+          {showMore && (
+            <div className="homeMoreBody">
+              <div className="homeMoreModule" style={{ order: layout.moreOrder.indexOf("week") }}>
+                {layout.week && <WeekPulse ctx={ctx} />}
+              </div>
+              <div className="homeMoreModule" style={{ order: layout.moreOrder.indexOf("calendar") }}>
+                {layout.calendar && <CalendarCard ctx={ctx} />}
+              </div>
+              <div className="homeMoreModule" style={{ order: layout.moreOrder.indexOf("countdown") }}>
+                {layout.countdown && <CountdownCard ctx={ctx} />}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      </div>
     </>
   );
 }
@@ -660,8 +771,21 @@ export function ParcelsPanel({ ctx }) {
 export function Profile({ ctx }) {
   const { data, open } = ctx;
   const pending = data.parcels.filter((p) => p.status === "待取件").length;
+  const [hasUpdate, setHasUpdate] = useState(() => {
+    const info = readUpdateCache()?.info;
+    return !!info?.hasUpdate && compareVersions(info.latest, APP_VERSION) > 0;
+  });
+  useEffect(() => {
+    const refresh = () => {
+      const info = readUpdateCache()?.info;
+      setHasUpdate(!!info?.hasUpdate && compareVersions(info.latest, APP_VERSION) > 0);
+    };
+    window.addEventListener("nuist-update", refresh);
+    refresh();
+    return () => window.removeEventListener("nuist-update", refresh);
+  }, []);
   const officialLinks = CAMPUS_LINKS.filter(
-    (item) => !["map", "bulletin"].includes(item.id),
+    (item) => !["map", "bulletin", "calendar", "library"].includes(item.id),
   );
   return (
     <>
@@ -673,6 +797,7 @@ export function Profile({ ctx }) {
         <button className="chip" onClick={() => open("settings")}>
           <Settings2 size={16} />
           设置
+          {hasUpdate && <i className="updateDot" aria-label="发现新版本" />}
         </button>
       </header>
 
@@ -701,53 +826,22 @@ export function Profile({ ctx }) {
           <small>待取快递</small>
         </button>
         <button className="statCard" onClick={() => open("alerts")}>
-          <b>{ctx.alarms.filter((t) => t.at > ctx.now).length}</b>
+          <b>{pendingReminderCount(data, ctx.now)}</b>
           <small>待提醒</small>
         </button>
       </div>
 
-      <Head>官方服务</Head>
-      <div className="card serviceGrid">
-        {officialLinks.map((item) => (
-          <button key={item.id} onClick={() => ctx.openCampus(item)}>
-            <LinkIcon kind={item.icon} tone={item.tone} size={23} />
-            <span>{item.label}</span>
-            <small>{item.sub}</small>
-          </button>
-        ))}
-      </div>
-
-      <Head>校园生活</Head>
-      <div className="lifeGrid">
-        {Object.entries(lifeApps).map(([key, app]) => (
-          <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
-            <LinkIcon kind={app.icon} tone={key} size={24} />
-            <span className="grow">
-              <b>{app.label}</b>
-              <small>
-                {app.name}
-                {ctx.installedPkgs
-                  ? ctx.installedPkgs.has(app.pkg)
-                    ? " · 已安装"
-                    : " · 未安装"
-                  : ""}
-              </small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </div>
-
-      <Head>校园助手</Head>
+      <Head>学习与教务</Head>
       <div className="card">
         {[
-          ["guide", "学业办事指南", "选课、缓考、成绩单、学生证等官方流程", BookOpen],
-          ["scores", "成绩查询", "教务成绩、学期筛选与绩点趋势", GraduationCap],
-          ["exams", "考试安排", "已排考试时间、考场、提醒与 .ics 导出", CalendarClock],
+          ["scores", "成绩查询", "教务成绩、绩点趋势、学业摘要与重修模拟", GraduationCap],
+          ["exams", "考试安排", "考试周视图、考场、提醒与 .ics 导出", CalendarClock],
           ["empty", "空教室查询", "按教学楼、日期与大节查找空闲教室", DoorOpen],
-          ["places", "校园常用地点", "图书馆、校医院、教学楼与官方地图", MapPin],
-          ["transport", "校园交通", "南苑 / 金牛湖通勤与交通调整通知", Compass],
-          ["health", "校医院与心理支持", "就医路线、心理中心与应急电话", ShieldCheck],
+          ["manage", "课程管理", "课程分组、调课停课、单课提醒与学期统计", CalendarDays],
+          ["termReport", "学期报告", "汇总学期课表、成绩与考试，并生成分享图", ClipboardCheck],
+          ["term", "校历与教学周", "校历节点倒计时、休课提示与 .ics 导出", CalendarRange],
+          ["library", "图书馆助手", "开馆状态、借阅与图书馆官网入口", Library],
+          ["guide", "学业办事指南", "选课、缓考、成绩单、学生证等官方流程", BookOpen],
         ].map(([k, s, d, Icon]) => (
           <button key={k} className="line" onClick={() => open(k)}>
             <Icon size={19} />
@@ -760,18 +854,91 @@ export function Profile({ ctx }) {
         ))}
       </div>
 
-      <Head>数据与工具</Head>
+      <details className="profileFold card">
+        <summary>
+          <span className="profileFoldIcon">
+            <Compass size={18} />
+          </span>
+          <span className="grow">
+            <b>校园与生活</b>
+            <small>校园地点、交通、校医院、生活服务与常用官网</small>
+          </span>
+          <ChevronDown size={17} />
+        </summary>
+        <div className="profileFoldBody">
+          <div className="profileSubHead">
+            <b>校园服务</b>
+            <small>常用地点与出行、健康信息</small>
+          </div>
+          <div className="card profileMiniList">
+            {[
+              ["places", "校园常用地点", "图书馆、校医院、教学楼与官方地图", MapPin],
+              ["transport", "校园交通", "南苑 / 金牛湖通勤与交通调整通知", Compass],
+              ["health", "校医院与心理支持", "就医路线、心理中心与应急电话", ShieldCheck],
+            ].map(([k, s, d, Icon]) => (
+              <button key={k} className="line" onClick={() => open(k)}>
+                <Icon size={19} />
+                <span className="grow">
+                  {s}
+                  <small>{d}</small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+          <div className="profileSubHead">
+            <b>校园生活服务</b>
+            <small>已安装状态自动识别，未安装时提供官方入口</small>
+          </div>
+          <div className="lifeGrid">
+            {Object.entries(lifeApps).map(([key, app]) => (
+              <button key={key} className="lifeItem" onClick={() => ctx.openLife(key)}>
+                <LinkIcon kind={app.icon} tone={key} size={24} />
+                <span className="grow">
+                  <b>{app.label}</b>
+                  <small>
+                    {app.name}
+                    {ctx.installedPkgs
+                      ? ctx.installedPkgs.has(app.pkg)
+                        ? " · 已安装"
+                        : " · 未安装"
+                      : ""}
+                  </small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+          <div className="profileSubHead">
+            <b>常用官网入口</b>
+            <small>教务系统、融合门户、邮箱、VPN 等</small>
+          </div>
+          <div className="card serviceGrid">
+            {officialLinks.map((item) => (
+              <button key={item.id} onClick={() => ctx.openCampus(item)}>
+                <LinkIcon kind={item.icon} tone={item.tone} size={23} />
+                <span>{item.label}</span>
+                <small>{item.sub}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
+
+      <Head>数据与设置</Head>
       <div className="card">
         {[
-          ["binding", "取件通知设置", Package, "通知自动识别与物流查询说明"],
-          ["backup", "备份与导出", Save, "导出 / 恢复 JSON 备份，导出 ICS"],
-          ["history", "最近访问", History, "最近打开的官网页面"],
-        ].map(([k, s, Icon, d]) => (
+          ["backup", "备份与导出", "JSON / 加密备份、本地自动备份与 ICS 导出", Save],
+          ["privacy", "隐私与数据", "成绩 / 考试缓存、教务登录态与本机存储说明", ShieldCheck],
+          ["binding", "取件通知设置", "通知自动识别与物流查询说明", Package],
+          ["history", "最近访问", "最近打开的官网页面", History],
+          ["about", "数据来源与关于", "非官方说明、数据边界与开源许可 · v" + APP_VERSION, Info],
+        ].map(([k, s, d, Icon]) => (
           <button key={k} className="line" onClick={() => open(k)}>
             <Icon size={19} />
             <span className="grow">
               {s}
-              {d && <small>{d}</small>}
+              <small>{d}</small>
             </span>
             <ChevronRight size={16} />
           </button>
@@ -791,18 +958,6 @@ export function SettingsPanel({ ctx }) {
       : data.theme === "dark"
         ? "深色"
         : "浅色";
-  function askPermission() {
-    const native = typeof window !== "undefined" ? window.Connect : null;
-    if (native?.openNotifySettings) {
-      native.openNotifySettings();
-      return;
-    }
-    permission()
-      .then(() =>
-        tip(window.Connect ? "请确认系统通知权限" : "已开启通知"),
-      )
-      .catch((e) => tip(e.message));
-  }
   const nativeAlarm =
     typeof window !== "undefined" && window.Connect?.exactAlarmStatus
       ? window.Connect
@@ -814,73 +969,6 @@ export function SettingsPanel({ ctx }) {
       return null;
     }
   });
-  const [updateBusy, setUpdateBusy] = useState(false);
-  const [updateInfo, setUpdateInfo] = useState(null);
-  const lockBridge = typeof window !== "undefined" ? window.Connect : null;
-  const canLock = !!(lockBridge && lockBridge.setAppLock);
-  const [lockEnabled, setLockEnabled] = useState(false);
-  const [lockAvailable, setLockAvailable] = useState(true);
-  useEffect(() => {
-    if (!canLock) {
-      setLockAvailable(false);
-      return;
-    }
-    const refreshLock = () => {
-      try {
-        setLockEnabled(!!lockBridge.appLockEnabled?.());
-        setLockAvailable(!!lockBridge.appLockAvailable?.());
-      } catch {}
-    };
-    refreshLock();
-    document.addEventListener("visibilitychange", refreshLock);
-    return () => document.removeEventListener("visibilitychange", refreshLock);
-  }, []);
-  function toggleAppLock(e) {
-    const want = e.target.checked;
-    if (!canLock) {
-      tip("仅 Android 版支持应用锁");
-      return;
-    }
-    if (want && !lockAvailable) {
-      tip("请先在系统设置中设置锁屏密码或指纹");
-      return;
-    }
-    try {
-      const ok = lockBridge.setAppLock(want);
-      if (!ok) {
-        e.target.checked = false;
-        tip("开启失败，请确认系统已设置锁屏密码或指纹");
-        return;
-      }
-      setLockEnabled(want);
-      tip(want ? "已开启应用锁" : "已关闭应用锁");
-    } catch {
-      e.target.checked = false;
-      tip("设置应用锁失败");
-    }
-  }
-  function openReleaseUrl(url) {
-    try {
-      if (window.Connect?.openSite && window.Connect.openSite(url, "检查更新")) return;
-    } catch {}
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-  async function checkUpdate() {
-    if (updateBusy) return;
-    setUpdateBusy(true);
-    setUpdateInfo(null);
-    try {
-      const info = await checkLatestRelease(APP_VERSION);
-      setUpdateInfo({ kind: "done", ...info });
-      if (info.hasUpdate) tip("发现新版本 v" + info.latest);
-      else if (info.relation < 0) tip("当前 v" + APP_VERSION + " 高于 GitHub 最新发布 v" + info.latest);
-      else tip("当前已是最新版本 v" + APP_VERSION);
-    } catch (e) {
-      setUpdateInfo({ kind: "error", message: e.message || "网络异常" });
-    } finally {
-      setUpdateBusy(false);
-    }
-  }
   useEffect(() => {
     if (!nativeAlarm) return;
     const refresh = () => {
@@ -963,14 +1051,69 @@ export function SettingsPanel({ ctx }) {
             ))}
           </select>
         </label>
-        <button className="line" onClick={askPermission}>
-          <Bell size={18} />
+        <label className="line">
           <span className="grow">
-            系统通知权限
-            <small>上课、取件、通知与自定义提醒</small>
+            每日课表早报
+            <small>
+              {data.morningBrief
+                ? "每天 " + morningBriefLabel(data.morningBrief) + " 播报当天课程；休课 / 无课不提醒"
+                : "每天定时通知当天课程，休课 / 无课不提醒"}
+            </small>
           </span>
-          <ChevronRight size={16} />
-        </button>
+          <select
+            value={data.morningBrief || 0}
+            aria-label="每日课表早报时间"
+            onChange={(e) => {
+              const v = +e.target.value;
+              update({ morningBrief: v });
+              if (v) permission().catch((err) => ctx.tip(err.message));
+            }}
+          >
+            {MORNING_BRIEF_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.value ? o.label : "关闭"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="line">
+          <span className="grow">
+            考试提醒提前量
+            <small>在考试安排中「加入提醒」时按此时长提前通知</small>
+          </span>
+          <select
+            value={Number(data.examLead) || 45}
+            aria-label="考试提醒提前量"
+            onChange={(e) => {
+              update({ examLead: Number(e.target.value) });
+              permission().catch((err) => ctx.tip(err.message));
+            }}
+          >
+            {EXAM_LEAD_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                提前 {v} 分钟
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="line">
+          <span className="grow">
+            校历关键节点提醒
+            <small>假期开始前一天、开学前 3 天、考试周开始前一天 20:00 提醒</small>
+          </span>
+          <input
+            type="checkbox"
+            className="lockSwitch"
+            checked={data.calendarReminders === true}
+            aria-label="校历关键节点提醒"
+            onChange={(e) => {
+              update({ calendarReminders: e.target.checked });
+              if (e.target.checked)
+                permission().catch((err) => ctx.tip(err.message));
+            }}
+          />
+        </label>
+        <NotificationStatusRow />
         {nativeAlarm && (
           <button
             className="line"
@@ -995,135 +1138,50 @@ export function SettingsPanel({ ctx }) {
             {!exactAllowed && <ChevronRight size={16} />}
           </button>
         )}
+        <small className="manageHint settingsInlineHint">
+          单门课程的独立提醒时间可在课程详情或整门课管理中设置。
+        </small>
       </div>
 
-      <Head>隐私与安全</Head>
+      <Head>提醒诊断</Head>
+      <ReminderDiagnosticsCard ctx={ctx} />
+
+      <Head>更多设置</Head>
       <div className="card settings">
-        <label className="line">
+        <button className="line" onClick={() => open("homeLayout")}>
+          <Settings2 size={18} />
+          <span className="grow">
+            首页布局
+            <small>选择首页展示的课程、待办、快递与校历模块</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+        <button className="line" onClick={() => open("security")}>
           <Lock size={18} />
           <span className="grow">
-            应用锁
-            <small>
-              {!canLock
-                ? "仅 Android 版支持"
-                : !lockAvailable
-                  ? "请先在系统设置中设置锁屏密码或指纹"
-                  : lockEnabled
-                    ? "已开启 · 冷启动或离开超过 30 秒后需验证"
-                    : "使用系统指纹 / 锁屏密码保护课表与成绩"}
-            </small>
+            隐私与安全
+            <small>应用锁、自动锁定、截屏保护与教务缓存清理</small>
           </span>
-          <input
-            type="checkbox"
-            className="lockSwitch"
-            checked={lockEnabled}
-            disabled={!canLock}
-            onChange={toggleAppLock}
-            aria-label="应用锁"
-          />
-        </label>
-        {canLock && lockEnabled && (
-          <button
-            className="line"
-            onClick={() => {
-              try {
-                lockBridge.lockAppNow?.();
-              } catch {
-                tip("无法立即锁定");
-              }
-            }}
-          >
-            <ShieldCheck size={18} />
-            <span className="grow">
-              立即锁定
-              <small>立刻验证应用锁是否正常工作</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        )}
-      </div>
-
-      <Head>数据与关于</Head>
-      <div className="card">
-        <button className="line" onClick={() => open("privacy")}>
-          <ShieldCheck size={18} />
-          <span className="grow">本地数据与隐私</span>
+          <ChevronRight size={16} />
+        </button>
+        <button className="line" onClick={() => open("dataUpdate")}>
+          <RefreshCw size={18} />
+          <span className="grow">
+            数据与更新
+            <small>启动自动检查更新、下载安装更新与版本信息</small>
+          </span>
           <ChevronRight size={16} />
         </button>
         <button className="line" onClick={() => open("about")}>
           <Info size={18} />
-          <span className="grow">数据来源与关于</span>
+          <span className="grow">
+            数据来源与关于
+            <small>非官方说明、数据边界与开源许可</small>
+          </span>
           <small>v{APP_VERSION}</small>
           <ChevronRight size={16} />
         </button>
-        <button
-          className="line"
-          onClick={checkUpdate}
-          disabled={updateBusy}
-        >
-          <RefreshCw size={18} className={updateBusy ? "spin" : ""} />
-          <span className="grow">
-            检查更新
-            <small>
-              {updateBusy
-                ? "正在检查 GitHub Releases…"
-                : "对比 GitHub 最新 Release 并查看更新说明"}
-            </small>
-          </span>
-          <ChevronRight size={16} />
-        </button>
       </div>
-      {updateInfo?.kind === "done" && updateInfo.hasUpdate && (
-        <div className="card updateCard" role="status">
-          <div className="updateTop">
-            <b>发现新版本 v{updateInfo.latest}</b>
-            <small>
-              {updateInfo.publishedAt ? "发布于 " + updateInfo.publishedAt : "当前 v" + APP_VERSION}
-            </small>
-          </div>
-          {updateInfo.notes?.length > 0 && (
-            <ul className="updateNotes">
-              {updateInfo.notes.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-          )}
-          <div className="row">
-            <button
-              className="primary grow"
-              onClick={() => openReleaseUrl(updateInfo.url)}
-            >
-              前往下载页
-            </button>
-            <button className="soft grow" onClick={() => setUpdateInfo(null)}>
-              稍后再说
-            </button>
-          </div>
-          <small className="manageHint">
-            不会自动下载或安装；请在 Releases 页面选择对应 APK。
-          </small>
-        </div>
-      )}
-      {updateInfo?.kind === "done" && !updateInfo.hasUpdate && (
-        <div className="card updateCard" role="status">
-          <b>{updateInfo.relation < 0 ? "GitHub 尚未发布更新的版本" : "当前已是最新版本"}</b>
-          <small>
-            当前 v{APP_VERSION} · GitHub 最新发布 v{updateInfo.latest}
-            {updateInfo.relation < 0 ? "（本地版本更高，可能尚未发布到 GitHub）" : ""}
-          </small>
-        </div>
-      )}
-      {updateInfo?.kind === "error" && (
-        <div className="card updateCard" role="alert">
-          <b>检查更新失败</b>
-          <small>{updateInfo.message}（可稍后重试或直接打开发布页）</small>
-          <div className="row">
-            <button className="soft grow" onClick={() => openReleaseUrl(UPDATE_PAGE)}>
-              打开发布页
-            </button>
-          </div>
-        </div>
-      )}
       <p className="manageHint">
         设置保存在本机；选择「系统」时会跟随手机深浅色自动切换。
       </p>

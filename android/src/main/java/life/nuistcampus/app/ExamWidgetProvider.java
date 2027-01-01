@@ -44,14 +44,21 @@ public class ExamWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static JSONObject nextExam(JSONObject root, long now) {
+    private static JSONObject nthExam(JSONObject root, long now, int index) {
         JSONArray exams = root.optJSONArray("exams");
         if (exams == null) return null;
+        int count = 0;
         for (int i = 0; i < exams.length(); i++) {
             JSONObject exam = exams.optJSONObject(i);
-            if (exam != null && exam.optLong("endAt", 0) > now) return exam;
+            if (exam == null || exam.optLong("endAt", 0) <= now) continue;
+            if (count == index) return exam;
+            count++;
         }
         return null;
+    }
+
+    private static JSONObject nextExam(JSONObject root, long now) {
+        return nthExam(root, now, 0);
     }
 
     private static String dayText(JSONObject exam) {
@@ -68,11 +75,14 @@ public class ExamWidgetProvider extends AppWidgetProvider {
     private static RemoteViews build(Context c) {
         JSONObject root = payload(c);
         boolean hasData = root.optBoolean("hasData", false);
-        JSONObject exam = nextExam(root, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        JSONObject exam = nextExam(root, now);
+        JSONObject second = nthExam(root, now, 1);
         String label = "考试倒计时";
         String title;
         String dateLine = "";
         String sub;
+        String nextLine = "";
         if (exam != null) {
             title = exam.optString("name", "考试");
             String when = dayText(exam);
@@ -82,6 +92,10 @@ public class ExamWidgetProvider extends AppWidgetProvider {
             sub = when;
             if (!room.isEmpty()) sub += (sub.isEmpty() ? "" : " · ") + room;
             if (!seat.isEmpty()) sub += " · " + seat + " 座";
+            if (second != null) {
+                nextLine = "下一场 " + second.optString("dateLabel", "") + " "
+                    + second.optString("time", "") + " · " + second.optString("name", "考试");
+            }
         } else if (hasData) {
             title = "暂无已排考试";
             sub = "点按打开考试安排";
@@ -99,6 +113,12 @@ public class ExamWidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.exam_widget_date, NextClassWidgetProvider.clip(dateLine, 36));
         }
         v.setTextViewText(R.id.exam_widget_sub, NextClassWidgetProvider.clip(sub, 46));
+        if (nextLine.isEmpty()) {
+            v.setViewVisibility(R.id.exam_widget_next, View.GONE);
+        } else {
+            v.setViewVisibility(R.id.exam_widget_next, View.VISIBLE);
+            v.setTextViewText(R.id.exam_widget_next, NextClassWidgetProvider.clip(nextLine, 48));
+        }
         v.setOnClickPendingIntent(
             R.id.exam_widget_root,
             NextClassWidgetProvider.openIntent(c, 9003, "panel:exams", "nuistcampus://widget/exam"));

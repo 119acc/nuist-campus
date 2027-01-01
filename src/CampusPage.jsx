@@ -13,6 +13,12 @@ import {
   Plus,
   CheckCheck,
   ExternalLink,
+  DoorOpen,
+  MapPin,
+  Library,
+  Compass,
+  ShieldCheck,
+  BookOpen,
 } from "lucide-react";
 import {
   CAMPUS_LINKS,
@@ -37,6 +43,14 @@ import { Head, LinkIcon } from "./pages";
 const STALE = 30 * 60 * 1000;
 const WATCH_STALE = 10 * 60 * 1000;
 const WATCH_SOURCES = ["jxks", "dzsw", "xyhd", "zsjy", "cxcy"];
+const CAMPUS_SERVICES = [
+  { id: "empty", label: "空教室", sub: "按楼栋与大节查空闲", icon: DoorOpen },
+  { id: "places", label: "常用地点", sub: "校医院、教学楼与地图", icon: MapPin },
+  { id: "library", label: "图书馆", sub: "开馆状态与借阅入口", icon: Library },
+  { id: "transport", label: "校园交通", sub: "通勤车与交通调整", icon: Compass },
+  { id: "health", label: "校医院", sub: "门诊、心理与应急电话", icon: ShieldCheck },
+  { id: "guide", label: "办事指南", sub: "选课、缓考与成绩单", icon: BookOpen },
+];
 const TABS = [
   NOTICE_CATEGORIES[0],
   { id: "watch", label: "我的关注" },
@@ -245,6 +259,34 @@ export default function Campus({ ctx }) {
           </button>
         </div>
         <p className="mapHeroDesc">教学楼 · 食堂 · 驿站 · 地铁站，一张地图都能找到</p>
+      </section>
+
+      <section className="campusServices card">
+        <div className="campusQuickHead">
+          <b>校园服务</b>
+          <small>常用查询与办事入口</small>
+        </div>
+        <div className="campusQuickGrid">
+          {CAMPUS_SERVICES.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                type="button"
+                key={item.id}
+                className="campusQuickItem"
+                onClick={() => ctx.open(item.id)}
+              >
+                <span className="campusQuickIcon">
+                  <Icon size={17} />
+                </span>
+                <span className="grow">
+                  <b>{item.label}</b>
+                  <small>{item.sub}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <div className="noticeSectionHead">

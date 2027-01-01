@@ -128,7 +128,7 @@ header { margin-bottom: 16px; min-height: 44px; }
 header h1 { flex: 1; }
 .pageTitle { flex: 1; min-width: 0; }
 .pageTitle small {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.7px;
   text-transform: uppercase;
   margin-bottom: 2px;
@@ -146,7 +146,7 @@ header h1 { flex: 1; }
   box-shadow: 0 8px 18px rgba(20, 100, 216, 0.24);
 }
 .homeHeader .grow small {
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 1.4px;
   font-weight: 700;
   color: var(--pine);
@@ -373,7 +373,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--pine);
   background: var(--pine-soft);
@@ -392,7 +392,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 }
 .homeRestNotice > svg { flex: none; }
 .homeRestNotice b { display: block; font-size: 12.5px; color: var(--clay); }
-.homeRestNotice small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.homeRestNotice small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
 
 /* —— 首页课程主卡：南信大气象楼 3D 场景 + 毛玻璃层级 —— */
 .nextCard {
@@ -488,7 +488,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   50% { box-shadow: 0 0 0 5px rgba(111, 240, 184, 0.12), 0 0 14px rgba(111, 240, 184, 0.95); }
 }
 .nextEta {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: #ffffff;
   background: rgba(7, 32, 82, 0.42);
@@ -522,7 +522,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   font-weight: 760;
   text-shadow: 0 3px 12px rgba(3, 18, 48, 0.35);
 }
-.nextTime small { color: rgba(224, 239, 255, 0.82); font-size: 11.5px; margin-top: 4px; font-weight: 600; }
+.nextTime small { color: rgba(224, 239, 255, 0.82); font-size: 12px; margin-top: 4px; font-weight: 600; }
 .nextInfo { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .nextInfo h2 {
   font-size: 21px;
@@ -558,7 +558,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   border-top: 1px solid rgba(255, 255, 255, 0.16);
   margin-top: auto;
   padding-top: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: rgba(228, 241, 255, 0.85);
 }
 .nextFoot span:last-child { display: inline-flex; align-items: center; gap: 4px; color: #ffffff; font-weight: 650; }
@@ -602,7 +602,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   letter-spacing: -0.5px;
 }
 .briefMeta { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 4px; }
-.briefMeta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+.briefMeta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .briefRow b {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -619,7 +619,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   justify-content: center;
   padding: 2px 7px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 680;
   color: var(--pine);
@@ -657,7 +657,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .parcelStrip > svg { color: var(--muted); margin-left: auto; }
 .codePill {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--clay);
   background: var(--clay-soft);
@@ -734,7 +734,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 }
 .courseHeroWhen {
   margin: 4px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--course-fg);
   opacity: 0.78;
@@ -756,7 +756,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 }
 .courseHeroTime em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 650;
   padding: 3px 8px;
   border-radius: 99px;
@@ -785,7 +785,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   background: var(--surface);
   color: var(--pine);
 }
-.courseFact small { display: block; font-size: 10px; line-height: 1.3; }
+.courseFact small { display: block; font-size: 12px; line-height: 1.3; }
 .courseFact b {
   display: block;
   margin-top: 2px;
@@ -807,7 +807,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   gap: 10px;
 }
 .courseProgressHead b { font-size: 13px; }
-.courseProgressHead span { font-size: 10.5px; color: var(--muted); }
+.courseProgressHead span { font-size: 12px; color: var(--muted); }
 .courseProgressBar {
   height: 6px;
   margin: 9px 0 5px;
@@ -825,12 +825,12 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .coursePausedNote {
   margin-top: 5px;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--clay);
 }
 .courseNext {
@@ -843,8 +843,8 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   color: var(--ink);
 }
 .courseNext > svg { color: var(--pine); margin-top: 2px; }
-.courseNext b { display: block; font-size: 11.5px; }
-.courseNext small { display: block; margin-top: 1px; font-size: 10.5px; line-height: 1.45; }
+.courseNext b { display: block; font-size: 12px; }
+.courseNext small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.45; }
 .courseDayOther, .courseSkipList { display: flex; flex-direction: column; gap: 6px; }
 .courseSectionTitle {
   display: flex;
@@ -854,7 +854,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   padding: 0 2px;
 }
 .courseSectionTitle b { font-size: 12.5px; }
-.courseSectionTitle small { font-size: 10.5px; }
+.courseSectionTitle small { font-size: 12px; }
 .courseDayList {
   padding: 1px 12px;
   border-radius: 15px;
@@ -871,13 +871,13 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .courseDayTime {
   width: 40px;
   flex: none;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--pine);
   font-variant-numeric: tabular-nums;
 }
 .courseDayItem b { display: block; font-size: 12.5px; line-height: 1.35; }
-.courseDayItem small { display: block; font-size: 10.5px; margin-top: 1px; }
+.courseDayItem small { display: block; font-size: 12px; margin-top: 1px; }
 .courseSkipRow {
   display: flex;
   align-items: center;
@@ -892,7 +892,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   border-radius: 99px;
   background: var(--pine-soft);
   color: var(--pine);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   min-height: 28px;
 }
@@ -909,7 +909,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   text-align: left;
 }
 .courseManageRow b { display: block; font-size: 13px; }
-.courseManageRow small { display: block; margin-top: 1px; font-size: 10.5px; }
+.courseManageRow small { display: block; margin-top: 1px; font-size: 12px; }
 .courseManageRow > svg { color: var(--muted); }
 .courseActions {
   display: grid;
@@ -941,7 +941,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   padding: 4px 8px;
   background: none;
   color: #c94f45;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 :root[data-mode="dark"] .courseDeleteLink { color: #ff9f93; }
@@ -977,7 +977,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 }
 .ttWeek { flex: 1; flex-direction: column; gap: 0; color: var(--ink); min-width: 0; }
 .ttWeek span { font-weight: 740; font-size: 15px; letter-spacing: -0.2px; }
-.ttWeek small { font-size: 10px; margin-top: 1px; }
+.ttWeek small { font-size: 12px; margin-top: 1px; }
 .ttNavRight { display: flex; align-items: center; gap: 5px; }
 .ttToday {
   height: 32px;
@@ -985,7 +985,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   border-radius: 11px;
   background: var(--clay-soft);
   color: var(--clay);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 680;
 }
 .ttDays {
@@ -1006,11 +1006,11 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   flex-direction: column;
   gap: 1px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   position: relative;
   min-width: 0;
 }
-.ttDays button small { font-size: 9.5px; line-height: 1.2; color: var(--muted); }
+.ttDays button small { font-size: 12px; line-height: 1.2; color: var(--muted); }
 .ttDays button b {
   font-size: 15px;
   color: var(--ink);
@@ -1045,7 +1045,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   top: -2px;
   right: 1px;
   font-style: normal;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 12px;
   font-weight: 750;
   padding: 0 3px;
@@ -1082,11 +1082,11 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   padding-top: 4px;
   gap: 0;
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   min-width: 0;
 }
-.ttAxis span b { font-size: 10px; color: var(--ink); font-weight: 680; line-height: 1.25; }
-.ttAxis span small { font-size: 7px; line-height: 1.1; transform: scale(0.92); letter-spacing: -0.2px; }
+.ttAxis span b { font-size: 12px; color: var(--ink); font-weight: 680; line-height: 1.25; }
+.ttAxis span small { font-size: 12px; line-height: 1.1; transform: scale(0.92); letter-spacing: -0.2px; }
 .ttGrid {
   position: relative;
   display: grid;
@@ -1142,7 +1142,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   -webkit-line-clamp: 4;
   overflow: hidden;
   width: 100%;
-  font-size: 9.5px;
+  font-size: 12px;
   line-height: 1.22;
   font-weight: 750;
   letter-spacing: -0.1px;
@@ -1157,7 +1157,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   -webkit-line-clamp: 2;
   overflow: hidden;
   width: 100%;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.18;
   font-weight: 500;
   color: inherit;
@@ -1168,7 +1168,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .ttHint {
   text-align: center;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.4;
   padding: 1px 10px 8px;
 }
@@ -1209,11 +1209,11 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   flex: none;
 }
 .lessonTime b { font-size: 14px; letter-spacing: -0.2px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.lessonTime small { font-size: 10px; color: inherit; opacity: 0.7; margin: 0; line-height: 1.2; }
+.lessonTime small { font-size: 12px; color: inherit; opacity: 0.7; margin: 0; line-height: 1.2; }
 .courseRow.live .lessonTime { box-shadow: inset 0 0 0 2px var(--course-line, var(--pine)); }
 .courseRow.live > .grow b::after {
   content: " · 上课中";
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--pine);
 }
@@ -1248,7 +1248,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   color: var(--clay);
 }
 .restNotice b { display: block; font-size: 14px; color: var(--ink); }
-.restNotice small { display: block; font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+.restNotice small { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
 .allCourses {
   border-radius: 18px;
   background: var(--surface);
@@ -1319,7 +1319,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 680;
   letter-spacing: 0.2px;
   color: var(--pine);
@@ -1344,7 +1344,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .importHeroTop { display: flex; align-items: center; gap: 10px; }
 .importHeroTop .tile { width: 40px; height: 40px; border-radius: 13px; }
 .importHeroTop b { display: block; font-size: 15px; letter-spacing: -0.1px; }
-.importHeroTop small { font-size: 11px; margin-top: 2px; }
+.importHeroTop small { font-size: 12px; margin-top: 2px; }
 .importSteps {
   display: flex;
   flex-direction: column;
@@ -1364,7 +1364,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   display: grid;
   place-items: center;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   background: var(--pine);
   color: #fffaf0;
@@ -1405,10 +1405,10 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .methodCard.disabled { opacity: 0.5; pointer-events: none; }
 .methodCard .tile { width: 38px; height: 38px; border-radius: 12px; }
 .methodCard b { display: block; font-size: 13.5px; }
-.methodCard small { font-size: 10.5px; margin-top: 1px; }
+.methodCard small { font-size: 12px; margin-top: 1px; }
 .softBtn {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 680;
   color: var(--pine);
   background: var(--pine-soft);
@@ -1425,7 +1425,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   font-size: 12.5px;
   font-weight: 600;
 }
-.importTemplate small { font-size: 10px; }
+.importTemplate small { font-size: 12px; }
 .importMsg {
   padding: 10px 12px;
   border-radius: 12px;
@@ -1439,13 +1439,13 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .previewTop { display: flex; align-items: center; gap: 10px; }
 .previewTop .tile { width: 40px; height: 40px; border-radius: 13px; }
 .previewTop b { display: block; font-size: 15px; }
-.previewTop small { margin-top: 2px; font-size: 10.5px; }
+.previewTop small { margin-top: 2px; font-size: 12px; }
 .previewStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .previewStats span {
   padding: 8px 6px;
   border-radius: 12px;
   background: var(--surface-2);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   text-align: center;
 }
@@ -1462,7 +1462,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   gap: 3px;
 }
 .previewHead b { font-size: 12.5px; }
-.previewHead small { font-size: 10px; line-height: 1.45; }
+.previewHead small { font-size: 12px; line-height: 1.45; }
 .previewList {
   display: flex;
   flex-direction: column;
@@ -1480,7 +1480,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 }
 .previewCourse { display: flex; align-items: center; gap: 7px; }
 .previewCourse b { font-size: 12.5px; flex: 1; min-width: 0; }
-.previewCourse small { flex: none; font-size: 9.5px; color: var(--muted); }
+.previewCourse small { flex: none; font-size: 12px; color: var(--muted); }
 .previewDot {
   width: 10px;
   height: 10px;
@@ -1500,13 +1500,13 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .previewGroup li {
   display: flex;
   gap: 7px;
-  font-size: 9.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.4;
   flex-wrap: wrap;
 }
 .previewGroup li span:first-child { color: var(--ink); opacity: 0.78; }
-.previewMore { font-size: 9.5px; margin: 4px 0 0 17px; }
+.previewMore { font-size: 12px; margin: 4px 0 0 17px; }
 .importConfirm { background: var(--clay-soft); border-radius: 14px; padding: 11px 12px; }
 .importConfirm p { color: var(--ink); font-size: 12px; line-height: 1.55; margin-bottom: 9px; }
 .linkBtn {
@@ -1534,7 +1534,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   gap: 1px;
 }
 .statTile b { font-size: 20px; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
-.statTile small { font-size: 11px; color: var(--muted); }
+.statTile small { font-size: 12px; color: var(--muted); }
 .statTile.active { border-color: var(--pine); background: var(--pine-soft); }
 .statTile.active b, .statTile.active small { color: var(--pine); }
 .parcelNotice { padding: 0; margin-bottom: 10px; }
@@ -1545,7 +1545,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .packageHead > svg:first-child { color: var(--clay); }
 .packageHead b { font-size: 13.5px; }
 .statusPill {
-  font-size: 10px !important;
+  font-size: 12px !important;
   font-weight: 680;
   padding: 3px 8px;
   border-radius: 99px;
@@ -1594,7 +1594,7 @@ textarea { height: 68px; resize: none; font-size: 14px; }
 .pill {
   display: inline-flex;
   margin-top: 7px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--pine);
   background: var(--pine-soft);
@@ -1612,11 +1612,11 @@ textarea { height: 68px; resize: none; font-size: 14px; }
   box-shadow: var(--shadow-sm);
 }
 .statCard b { font-size: 22px; color: var(--pine); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.statCard small { font-size: 11px; }
+.statCard small { font-size: 12px; }
 .settings { padding: 14px 15px 5px; }
 .settingHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .settingHead b { font-size: 13px; }
-.settingHead small { font-size: 11px; color: var(--muted); }
+.settingHead small { font-size: 12px; color: var(--muted); }
 .settings .seg { margin: 0 0 9px; }
 .settings .line { padding: 9px 0; min-height: 42px; font-size: 13px; }
 .settings select {
@@ -1692,7 +1692,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
 .mapHero h2 { color: #fffdf5; font-size: 19px; margin-top: 1px; }
 .mapHeroTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 13px 0 10px; }
 .mapHeroTags span {
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 3px 8px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.12);
@@ -1744,7 +1744,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
 }
 .focusToggle.active {
@@ -1761,10 +1761,10 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
   border-radius: 99px;
   background: var(--clay);
   color: #fff;
-  font-size: 9.5px;
+  font-size: 12px;
   line-height: 1;
 }
-.noticeFocusRow > small { font-size: 10.5px; line-height: 1.45; }
+.noticeFocusRow > small { font-size: 12px; line-height: 1.45; }
 .noticeList { padding: 0; }
 .noticeItem {
   display: flex;
@@ -1785,7 +1785,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
   color: var(--ink);
 }
 .noticeMeta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.noticeMeta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+.noticeMeta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .noticeMain b {
   font-size: 13.5px;
   line-height: 1.52;
@@ -1808,14 +1808,14 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
   border-radius: 12px;
   background: var(--pine-soft);
   color: var(--pine);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   line-height: 1.15;
 }
 .noticeError { padding: 14px; }
 .noticeError p { margin-bottom: 10px; }
 .expandBtn { margin-top: 2px; }
-.noticeFoot { margin: 9px 2px 0; font-size: 10.5px; line-height: 1.55; }
+.noticeFoot { margin: 9px 2px 0; font-size: 12px; line-height: 1.55; }
 .serviceGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1842,7 +1842,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
 }
 .serviceGrid .tile { width: 35px; height: 35px; border-radius: 11px; }
 .serviceGrid button > span:not(.tile) { font-size: 12.5px; font-weight: 650; line-height: 1.25; }
-.serviceGrid button small { font-size: 9.5px; line-height: 1.25; color: var(--muted); font-weight: 400; }
+.serviceGrid button small { font-size: 12px; line-height: 1.25; color: var(--muted); font-weight: 400; }
 .lifeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 14px; }
 .lifeItem {
   background: var(--surface);
@@ -1857,7 +1857,7 @@ input:checked[type="checkbox"]:before { transform: translateX(18px); }
 }
 .lifeItem .tile { width: 36px; height: 36px; border-radius: 11px; }
 .lifeItem b { display: block; font-size: 12.5px; line-height: 1.3; }
-.lifeItem small { font-size: 10px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lifeItem small { font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lifeItem > svg { color: var(--muted); width: 14px; }
 
 /* ============================================================
@@ -1937,7 +1937,7 @@ nav button {
   border-radius: 18px;
   flex-direction: row;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   font-weight: 600;
   padding: 0 4px;
@@ -1978,7 +1978,7 @@ nav button.active span { background: transparent; }
 footer {
   text-align: center;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.4px;
   margin-top: 20px;
   opacity: 0.7;
@@ -2014,7 +2014,7 @@ footer {
 }
 :root[data-mode="dark"] .scopeTabs button.active { color: #081c3a; }
 .manageHint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
   margin-bottom: 8px;
@@ -2041,14 +2041,14 @@ footer {
   color: var(--ink);
 }
 .previewConflict b { font-size: 12px; color: var(--gold); }
-.previewConflict small { font-size: 10px; line-height: 1.5; color: var(--muted); }
+.previewConflict small { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .conflictInline { margin-top: 12px; }
 
 /* —— 备份与导出 —— */
 .backupCard { padding: 2px 10px; margin-bottom: 10px; }
 .backupPreview { padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .backupPreview .previewStats { grid-template-columns: repeat(3, 1fr); }
-.backupNote { font-size: 10.5px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+.backupNote { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
 .dangerLink { color: var(--clay); font-size: 12px; padding: 10px 0; }
 
 /* —— 首页校历解读卡片 —— */
@@ -2081,13 +2081,13 @@ footer {
   color: var(--blue);
 }
 .calHead b { display: block; font-size: 13.5px; }
-.calHead small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.calHead small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .calAction {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -2104,7 +2104,7 @@ footer {
   letter-spacing: -0.5px;
 }
 .calMain span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   text-align: right;
   line-height: 1.4;
@@ -2125,12 +2125,12 @@ footer {
 }
 .calMeta {
   width: 100%;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.45;
 }
 .calDetail { display: flex; flex-direction: column; gap: 10px; padding: 14px 15px; margin-bottom: 10px; }
-.calSynced { font-size: 10px; color: var(--muted); }
+.calSynced { font-size: 12px; color: var(--muted); }
 .termList { padding: 4px 12px; margin-bottom: 10px; }
 .termRow {
   display: flex;
@@ -2152,10 +2152,10 @@ footer {
   color: var(--pine);
 }
 .termRow b { display: block; font-size: 13px; }
-.termRow small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.termRow small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .termRow em {
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 999px;
@@ -2172,7 +2172,7 @@ footer {
   border-radius: 99px;
   background: var(--clay-soft);
   color: var(--clay);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 650;
 }
 .calRestHint svg { flex: none; }
@@ -2184,7 +2184,7 @@ footer {
   margin: 2px 2px 0;
 }
 .restHeading b { font-size: 14px; }
-.restHeading small { font-size: 10.5px; color: var(--muted); text-align: right; }
+.restHeading small { font-size: 12px; color: var(--muted); text-align: right; }
 .restRow .termBadge { background: var(--clay-soft); color: var(--clay); }
 .restRow.current .termBadge { background: var(--clay); color: #fffdf7; }
 .restRow em { background: var(--clay-soft); color: var(--clay); }
@@ -2193,7 +2193,7 @@ footer {
   display: block;
   margin: 2px 6px 0;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -2201,7 +2201,7 @@ footer {
 /* 首页快递卡片补充 */
 .parcelStrip small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   font-weight: 650;
   letter-spacing: 0.3px;
@@ -2210,7 +2210,7 @@ footer {
   display: block;
   margin-top: 2px;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2231,7 +2231,7 @@ footer {
   margin: 12px 2px 6px;
 }
 .sectionMini b { font-size: 13.5px; }
-.sectionMini small { font-size: 10.5px; text-align: right; }
+.sectionMini small { font-size: 12px; text-align: right; }
 .libraryStatus {
   display: flex;
   align-items: center;
@@ -2251,11 +2251,11 @@ footer {
 }
 .libraryStatus.open .libraryStatusIcon { background: var(--pine-soft); color: var(--pine); }
 .libraryStatus b { display: block; font-size: 17px; line-height: 1.25; }
-.libraryStatus small { display: block; font-size: 10.5px; line-height: 1.4; }
+.libraryStatus small { display: block; font-size: 12px; line-height: 1.4; }
 .libraryStatus > em {
   flex: none;
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--blue);
   background: var(--blue-soft);
@@ -2281,13 +2281,13 @@ footer {
   flex: none;
   background: var(--pine-soft);
   color: var(--pine);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
 }
 .floorRow b { display: block; font-size: 12.5px; line-height: 1.45; }
-.floorRow small { display: block; font-size: 11.5px; line-height: 1.55; margin-top: 1px; }
+.floorRow small { display: block; font-size: 12px; line-height: 1.55; margin-top: 1px; }
 .infoRow.plain b { display: block; font-size: 12.5px; line-height: 1.45; }
-.infoRow.plain small { display: block; font-size: 11.5px; line-height: 1.55; margin-top: 2px; }
+.infoRow.plain small { display: block; font-size: 12px; line-height: 1.55; margin-top: 2px; }
 .guideList { padding: 2px 13px; margin-bottom: 10px; }
 .guideItem {
   width: 100%;
@@ -2300,24 +2300,24 @@ footer {
 }
 .guideItem + .guideItem { border-top: 1px solid var(--line); }
 .guideItem b { display: block; font-size: 12.5px; line-height: 1.45; }
-.guideItem small { display: block; font-size: 10.5px; margin-top: 1px; }
+.guideItem small { display: block; font-size: 12px; margin-top: 1px; }
 .guideItem > svg { color: var(--muted); }
 .routeCard { padding: 13px 14px; margin-bottom: 10px; }
 .routeHead { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
-.routeHead small { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.routeHead small { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .routeCard > b { display: block; font-size: 12.5px; line-height: 1.55; }
-.routeCard p { font-size: 11.5px; line-height: 1.55; margin-top: 5px; }
+.routeCard p { font-size: 12px; line-height: 1.55; margin-top: 5px; }
 .routeTimes {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 12px;
   background: var(--surface-2);
 }
-.routeTimes summary { font-size: 11.5px; font-weight: 650; color: var(--pine); cursor: pointer; }
-.routeTimes small { font-size: 10px; margin: 8px 0 4px; }
+.routeTimes summary { font-size: 12px; font-weight: 650; color: var(--pine); cursor: pointer; }
+.routeTimes small { font-size: 12px; margin: 8px 0 4px; }
 .timeChips { display: flex; flex-wrap: wrap; gap: 5px; }
 .timeChips span {
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 3px 7px;
   border-radius: 7px;
   background: var(--surface);
@@ -2325,7 +2325,7 @@ footer {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.routeNote { display: block; font-size: 10.5px; line-height: 1.5; margin-top: 8px; }
+.routeNote { display: block; font-size: 12px; line-height: 1.5; margin-top: 8px; }
 .routeSourceBtn { width: 100%; min-height: 38px; margin-top: 9px; font-size: 12px; }
 .clinicCard { padding: 13px 14px; margin-bottom: 10px; }
 .clinicHead { display: flex; align-items: center; gap: 10px; }
@@ -2341,7 +2341,7 @@ footer {
 }
 .psychCard .clinicIcon { background: var(--pine-soft); color: var(--pine); }
 .clinicHead b { display: block; font-size: 14px; line-height: 1.35; }
-.clinicHead small { display: block; font-size: 10.5px; }
+.clinicHead small { display: block; font-size: 12px; }
 .clinicPlace {
   display: flex;
   align-items: flex-start;
@@ -2352,7 +2352,7 @@ footer {
   color: var(--ink);
 }
 .clinicPlace svg { color: var(--clay); margin-top: 2px; }
-.clinicCard > small { font-size: 10.5px; line-height: 1.55; }
+.clinicCard > small { font-size: 12px; line-height: 1.55; }
 .phoneRow {
   width: 100%;
   display: flex;
@@ -2367,14 +2367,14 @@ footer {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.phoneRow small { font-size: 10px; color: var(--pine); }
+.phoneRow small { font-size: 12px; color: var(--pine); }
 .phoneRow .grow { text-align: left; }
 .hospitalList { padding: 2px 13px; margin-bottom: 10px; }
 .hospitalRow { padding: 10px 0; }
 .hospitalRow + .hospitalRow { border-top: 1px solid var(--line); }
 .hospitalRow b { display: block; font-size: 12.5px; }
-.hospitalRow small { display: block; font-size: 10.5px; margin-top: 1px; }
-.hospitalRow p { font-size: 11.5px; line-height: 1.55; margin-top: 3px; color: var(--muted); }
+.hospitalRow small { display: block; font-size: 12px; margin-top: 1px; }
+.hospitalRow p { font-size: 12px; line-height: 1.55; margin-top: 3px; color: var(--muted); }
 .emergencyList { padding: 2px 13px; margin-bottom: 10px; }
 .emergencyRow {
   width: 100%;
@@ -2387,10 +2387,10 @@ footer {
 }
 .emergencyRow + .emergencyRow { border-top: 1px solid var(--line); }
 .emergencyRow b { font-size: 13px; color: var(--clay); font-variant-numeric: tabular-nums; }
-.emergencyRow small { font-size: 10px; color: var(--muted); width: 24px; text-align: right; }
+.emergencyRow small { font-size: 12px; color: var(--muted); width: 24px; text-align: right; }
 .noticeRemindCard { padding: 12px 14px; margin-bottom: 10px; }
 .noticeRemindCard b { display: block; font-size: 13.5px; line-height: 1.5; margin: 4px 0; }
-.noticeRemindCard > small { font-size: 10.5px; }
+.noticeRemindCard > small { font-size: 12px; }
 .deadlineList { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .deadlineOption {
   width: 100%;
@@ -2410,7 +2410,7 @@ footer {
 .deadlineTop b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .deadlineTop em {
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   padding: 2px 6px;
   border-radius: 99px;
@@ -2418,8 +2418,8 @@ footer {
   color: var(--pine);
 }
 .deadlineTop svg { margin-left: auto; color: var(--pine); }
-.deadlineWarn { color: var(--clay); font-size: 10px; }
-.deadlineQuote { font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+.deadlineWarn { color: var(--clay); font-size: 12px; }
+.deadlineQuote { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .noticeReminderRow { display: flex; align-items: center; gap: 6px; }
 .noticeReminderRow + .noticeReminderRow { border-top: 1px solid var(--line); }
 .noticeReminderRow .line { flex: 1; min-width: 0; text-align: left; padding: 12px 0; }
@@ -2430,7 +2430,7 @@ footer {
   border-radius: 99px;
   background: var(--clay-soft);
   color: var(--clay);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -2442,7 +2442,7 @@ footer {
   align-items: center;
   gap: 1px;
   padding: 5px 0;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -2462,13 +2462,13 @@ footer {
   min-height: 44px;
   padding: 0 11px;
   border-radius: 16px;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .mapHero { padding: 13px 14px 12px; margin-bottom: 12px; }
 .mapHeroTop { gap: 10px; }
 .mapHeroTop .tile { width: 38px; height: 38px; border-radius: 11px; }
-.mapHero small { font-size: 10px; line-height: 1.3; }
+.mapHero small { font-size: 12px; line-height: 1.3; }
 .mapHero h2 { font-size: 16.5px; line-height: 1.35; margin-top: 1px; }
 .mapOpenBtn {
   flex: none;
@@ -2480,14 +2480,14 @@ footer {
   border-radius: 12px;
   background: #fbf3e1;
   color: #0d4da8;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   box-shadow: 0 4px 12px rgba(7, 26, 21, 0.18);
 }
 .mapOpenBtn svg:last-child { opacity: 0.65; }
 .mapHeroDesc {
   margin: 8px 0 0;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.72);
 }
@@ -2504,13 +2504,13 @@ footer {
 }
 .serviceGrid .tile { width: 31px; height: 31px; border-radius: 10px; }
 .serviceGrid .tile svg { width: 17px; height: 17px; }
-.serviceGrid button > span:not(.tile) { font-size: 11.5px; }
+.serviceGrid button > span:not(.tile) { font-size: 12px; }
 .serviceGrid button small {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 12px;
 }
 .floorAccordion { padding: 2px 12px; }
 .floorItem + .floorItem { border-top: 1px solid var(--line); }
@@ -2531,7 +2531,7 @@ footer {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .floorChevron { flex: none; color: var(--muted); transition: transform 0.18s ease; }
@@ -2551,15 +2551,15 @@ footer {
   justify-content: space-between;
   gap: 8px;
 }
-.floorRoom b { font-size: 11.5px; font-weight: 550; color: var(--ink); }
-.floorRoom small { flex: none; max-width: 55%; text-align: right; font-size: 10px; }
+.floorRoom b { font-size: 12px; font-weight: 550; color: var(--ink); }
+.floorRoom small { flex: none; max-width: 55%; text-align: right; font-size: 12px; }
 .profileCard { gap: 11px; padding: 13px 14px; }
 .profileCard img { width: 48px; height: 48px; border-radius: 14px; }
 .profileCard h2 { font-size: 17.5px; }
-.profileCard .pill { margin-top: 4px; font-size: 9.5px; padding: 2px 7px; }
+.profileCard .pill { margin-top: 4px; font-size: 12px; padding: 2px 7px; }
 .statCard { border-radius: 15px; padding: 9px 6px; }
 .statCard b { font-size: 20px; }
-.statCard small { font-size: 10.5px; }
+.statCard small { font-size: 12px; }
 
 @media (min-width: 550px) {
   body { background: var(--bg); background: color-mix(in srgb, var(--bg) 88%, #7e96b8); }
@@ -2573,7 +2573,7 @@ footer {
   .nextTime b { font-size: 26px; }
   .serviceGrid { gap: 6px; padding: 8px; }
   .sheet { padding-left: 14px; padding-right: 14px; }
-  .ttCourseName { font-size: 9px; }
+  .ttCourseName { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
@@ -2663,7 +2663,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .liveTag {
   flex: none;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--clay);
   background: var(--clay-soft);
@@ -2686,7 +2686,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .pulseHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 4px 8px; }
 .pulseHead > span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .pulseHead > span svg { color: var(--pine); }
-.pulseHead small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.pulseHead small { font-size: 12px; font-weight: 600; color: var(--muted); }
 .pulseDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .pulseDay {
   flex-direction: column;
@@ -2700,7 +2700,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   color: var(--ink);
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
-.pulseDay small { font-size: 8.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+.pulseDay small { font-size: 12px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
 .pulseDay b { font-size: 14px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .pulseDay.today {
   background: var(--pine-soft);
@@ -2714,7 +2714,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .pulseDots i.pulseBlank { width: 4px; height: 4px; background: var(--line-strong); }
 .pulseDots em {
   font-style: normal;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 750;
   color: var(--clay);
   background: var(--surface);
@@ -2722,19 +2722,19 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   padding: 0 4px;
   line-height: 13px;
 }
-.pulseDots u { text-decoration: none; font-size: 8px; color: var(--muted); font-weight: 700; }
+.pulseDots u { text-decoration: none; font-size: 12px; color: var(--muted); font-weight: 700; }
 
 /* —— 课表：视图切换、滑动过渡、现在线与一日时间线 —— */
 .termSwitchHint { display: flex; align-items: center; gap: 10px; padding: 11px 12px; margin-bottom: 11px; }
 .termSwitchHint > svg { color: var(--clay); }
 .termSwitchHint .grow { text-align: left; min-width: 0; }
 .termSwitchHint .grow b { display: block; font-size: 12.5px; }
-.termSwitchHint .grow small { font-size: 10.5px; }
-.termSwitchHint .soft { padding: 0 12px; min-height: 32px; font-size: 11.5px; font-weight: 700; flex: none; }
+.termSwitchHint .grow small { font-size: 12px; }
+.termSwitchHint .soft { padding: 0 12px; min-height: 32px; font-size: 12px; font-weight: 700; flex: none; }
 .ttViewBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 2px; }
-.ttViewBar > small { font-size: 11px; font-weight: 650; color: var(--muted); }
+.ttViewBar > small { font-size: 12px; font-weight: 650; color: var(--muted); }
 .segMini { display: inline-flex; background: var(--input); border-radius: 12px; padding: 3px; gap: 2px; }
-.segMini button { height: 28px; padding: 0 14px; border-radius: 9px; font-size: 11.5px; font-weight: 650; color: var(--muted); transition: all 0.22s ease; }
+.segMini button { height: 28px; padding: 0 14px; border-radius: 9px; font-size: 12px; font-weight: 650; color: var(--muted); transition: all 0.22s ease; }
 .segMini button.active { background: var(--surface); color: var(--pine); box-shadow: 0 2px 7px rgba(0, 0, 0, 0.08); }
 :root[data-mode="dark"] .segMini button.active { color: var(--pine-2); }
 .ttWeek span { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
@@ -2778,11 +2778,11 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .dayRestBox { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 34px 20px 30px; }
 .dayRestBox svg { color: var(--clay); }
 .dayRestBox b { font-size: 16px; color: var(--ink); }
-.dayRestBox small { font-size: 11.5px; max-width: 270px; line-height: 1.6; }
+.dayRestBox small { font-size: 12px; max-width: 270px; line-height: 1.6; }
 .daySummaryStrip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 6px; }
 .daySummaryStrip > span { font-size: 12px; color: var(--muted); flex: none; }
 .daySummaryStrip > span b { color: var(--pine); font-size: 17px; margin-right: 2px; }
-.daySummaryStrip small { font-size: 10.5px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.daySummaryStrip small { font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .dayTimeline { display: flex; flex-direction: column; gap: 9px; padding: 4px 12px 8px; }
 .dayEventCard {
   position: relative;
@@ -2817,17 +2817,17 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .dayEventCard.live { box-shadow: 0 0 0 2px var(--course-line), 0 6px 18px color-mix(in srgb, var(--course-line) 20%, transparent); }
 .dayEventTime { flex: none; width: 54px; display: flex; flex-direction: column; align-items: flex-start; }
 .dayEventTime b { font-size: 16px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
-.dayEventTime small { font-size: 11px; line-height: 1.4; color: inherit; opacity: 0.82; font-variant-numeric: tabular-nums; }
-.dayEventTime em { font-style: normal; font-size: 9px; margin-top: 3px; opacity: 0.74; }
+.dayEventTime small { font-size: 12px; line-height: 1.4; color: inherit; opacity: 0.82; font-variant-numeric: tabular-nums; }
+.dayEventTime em { font-style: normal; font-size: 12px; margin-top: 3px; opacity: 0.74; }
 .dayEventCard .grow { text-align: left; min-width: 0; }
 .dayEventName { display: block; font-size: 14.5px; line-height: 1.35; color: inherit; margin-bottom: 3px; }
-.dayEventCard .grow small { display: flex; align-items: center; gap: 3px; font-size: 11px; line-height: 1.4; color: inherit; opacity: 0.86; }
-.dayEventCard .grow small.dayEventTeacher { font-size: 10px; opacity: 0.68; }
-.dayEventCard .pastTag { flex: none; font-size: 10px; opacity: 0.7; color: inherit; }
+.dayEventCard .grow small { display: flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1.4; color: inherit; opacity: 0.86; }
+.dayEventCard .grow small.dayEventTeacher { font-size: 12px; opacity: 0.68; }
+.dayEventCard .pastTag { flex: none; font-size: 12px; opacity: 0.7; color: inherit; }
 .dayEventCard .nextTag {
   flex: none;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 4px 8px;
   border-radius: 99px;
@@ -2845,7 +2845,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .weekPickGroup { padding: 12px; margin: 0; }
 .weekPickHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .weekPickHead b { font-size: 13.5px; }
-.weekPickHead small { font-size: 10.5px; }
+.weekPickHead small { font-size: 12px; }
 .weekPickGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
 .weekPickCell {
   position: relative;
@@ -2860,7 +2860,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   transition: transform 0.18s ease, background 0.2s ease;
 }
 .weekPickCell b { font-size: 14px; line-height: 1.2; }
-.weekPickCell small { font-size: 9px; line-height: 1.3; margin-top: 2px; color: var(--muted); }
+.weekPickCell small { font-size: 12px; line-height: 1.3; margin-top: 2px; color: var(--muted); }
 .weekPickCell.now { border-color: var(--pine); }
 .weekPickCell.active { background: var(--pine); color: #fffaf0; box-shadow: 0 4px 12px color-mix(in srgb, var(--pine) 24%, transparent); }
 .weekPickCell.active small { color: rgba(255, 250, 240, 0.82); }
@@ -2877,7 +2877,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   align-items: center;
   gap: 3px;
   padding: 5px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pine);
   border-radius: 8px;
@@ -2885,7 +2885,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 :root[data-mode="dark"] .textAction { color: var(--pine-2); }
 .miniCount {
   display: inline-block;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 14px;
   padding: 0 4px;
   border-radius: 99px;
@@ -2898,7 +2898,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .watchHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .watchHead > span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .watchHead svg { color: var(--pine); }
-.watchHead small { font-size: 10px; }
+.watchHead small { font-size: 12px; }
 .watchTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 2px; }
 .watchTag {
   display: inline-flex;
@@ -2908,19 +2908,19 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   border-radius: 99px;
   background: var(--pine-soft);
   color: var(--pine);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 .watchTag button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--pine); opacity: 0.78; }
 .watchTag button:active { background: rgba(0, 0, 0, 0.08); opacity: 1; }
-.watchEmpty { font-size: 11.5px; line-height: 1.55; margin: 7px 0 2px; color: var(--muted); }
+.watchEmpty { font-size: 12px; line-height: 1.55; margin: 7px 0 2px; color: var(--muted); }
 .watchInputRow { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
 .watchInputRow input { flex: 1 1 0; width: auto; min-width: 0; min-height: 38px; padding: 7px 11px; font-size: 13px; border-radius: 11px; }
 .watchInputRow .soft { flex: 0 0 auto; width: auto !important; padding: 0 12px; min-height: 38px; font-size: 12px; font-weight: 650; border-radius: 11px; }
 .termSwitchHint .soft, .digestError .soft { width: auto !important; }
 .watchPresets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .watchPresets button {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px 9px;
   border-radius: 99px;
@@ -2991,7 +2991,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .noticeDetailCard { padding: 15px 15px 13px; }
 .noticeDetailCard h2 { font-size: 18px; line-height: 1.48; margin: 8px 0 11px; color: var(--ink); }
 .noticeFacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.noticeFacts span { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.noticeFacts span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .noticeDigest {
   padding: 14px 14px 12px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--pine-soft) 45%, var(--surface)), var(--surface));
@@ -2999,11 +2999,11 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .digestHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .digestHead > span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 750; color: var(--pine); }
 :root[data-mode="dark"] .digestHead > span { color: var(--pine-2); }
-.digestHead > button { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); padding: 4px 2px; }
-.digestNote { font-size: 10px; line-height: 1.5; margin-top: 9px; color: var(--muted); }
+.digestHead > button { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); padding: 4px 2px; }
+.digestNote { font-size: 12px; line-height: 1.5; margin-top: 9px; color: var(--muted); }
 .digestError { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.digestError small { color: var(--clay); font-size: 11px; }
-.digestError .soft { flex: none; padding: 0 12px; min-height: 32px; font-size: 11px; font-weight: 650; border-radius: 10px; }
+.digestError small { color: var(--clay); font-size: 12px; }
+.digestError .soft { flex: none; padding: 0 12px; min-height: 32px; font-size: 12px; font-weight: 650; border-radius: 10px; }
 .noticeDigest p { font-size: 13.5px; line-height: 1.8; color: var(--ink); margin: 0; }
 .skeletonBlock { display: flex; flex-direction: column; gap: 9px; padding: 3px 0; }
 .skeletonBlock i {
@@ -3017,7 +3017,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 }
 .skeletonBlock i:nth-child(2) { width: 93%; }
 .skeletonBlock i:nth-child(3) { width: 62%; }
-.skeletonBlock small { font-size: 11px; margin-top: 2px; }
+.skeletonBlock small { font-size: 12px; margin-top: 2px; }
 .noticeOpenPrimary { width: 100%; min-height: 46px; border-radius: 15px; font-size: 14px; font-weight: 700; }
 .noticeActionGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .noticeActionGrid .soft { min-height: 43px; border-radius: 13px; font-size: 12px; font-weight: 650; }
@@ -3030,7 +3030,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .alertsTopActions .soft { height: 44px; padding: 0 14px; font-size: 12.5px; font-weight: 650; border-radius: 14px; flex: none; }
 .quickTimers { display: flex; flex-wrap: wrap; gap: 6px; }
 .quickTimers button {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 6px 10px;
   border-radius: 99px;
@@ -3040,13 +3040,13 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   transition: background 0.2s, border-color 0.2s;
 }
 .quickTimers button:active { background: var(--pine-soft); border-color: var(--pine); color: var(--pine); }
-.alertsSystemNote { font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+.alertsSystemNote { font-size: 12px; line-height: 1.55; color: var(--muted); }
 .alertGroups { padding: 2px 12px; }
 .alertRow { display: flex; align-items: center; gap: 7px; padding: 11px 0; }
 .alertRow + .alertRow { border-top: 1px solid var(--line); }
 .alertRow > .grow { min-width: 0; text-align: left; }
 .alertRow .grow b { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
-.alertRow .grow small { font-size: 10px; margin-top: 2px; line-height: 1.4; }
+.alertRow .grow small { font-size: 12px; margin-top: 2px; line-height: 1.4; }
 .alertTypeIcon { flex: none; width: 34px; height: 34px; border-radius: 11px; background: var(--pine-soft); color: var(--pine); display: grid; place-items: center; }
 .alertTypeIcon.notice { background: var(--clay-soft); color: var(--clay); }
 .alertTypeIcon.parcel { background: var(--blue-soft); color: var(--blue); }
@@ -3060,7 +3060,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   border-radius: 99px;
   background: var(--pine-soft);
   color: var(--pine);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 .alertMainBtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink); }
@@ -3070,15 +3070,15 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .alertsSubHead { margin-bottom: 0; }
 .classReminderList { padding: 2px 12px; }
 .doneCleanRow { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0; }
-.doneCleanRow span { font-size: 11.5px; color: var(--muted); }
-.doneCleanRow button { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--clay); font-weight: 600; padding: 4px 2px; }
+.doneCleanRow span { font-size: 12px; color: var(--muted); }
+.doneCleanRow button { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--clay); font-weight: 600; padding: 4px 2px; }
 
 /* —— 导入、快递与设置补充 —— */
 .lastImportBar { display: flex; align-items: center; gap: 10px; padding: 11px 13px; margin-bottom: 10px; }
 .lastImportBar > svg { color: var(--pine); }
 .lastImportBar .grow { text-align: left; }
 .lastImportBar .grow b { display: block; font-size: 12px; }
-.lastImportBar .grow small { font-size: 10px; margin-top: 1px; }
+.lastImportBar .grow small { font-size: 12px; margin-top: 1px; }
 .termInfoRow { background: transparent; border: 1px dashed var(--line); border-radius: 14px; cursor: default; }
 .importUpToDate {
   font-size: 12px;
@@ -3091,7 +3091,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 }
 .carrierChips { display: flex; flex-wrap: wrap; gap: 6px; }
 .carrierChips button {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 99px;
@@ -3102,7 +3102,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .carrierChips button.active { background: var(--pine-soft); color: var(--pine); border-color: var(--pine); }
 .quickTimeChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .quickTimeChips button {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 10px;
@@ -3112,7 +3112,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .quickTimeChips button.active { background: var(--pine); color: #fffaf0; }
 .parcelBindHero { display: flex; align-items: center; gap: 11px; padding: 12px 14px; margin-bottom: 12px; }
 .parcelBindHero b { display: block; font-size: 13px; }
-.parcelBindHero small { font-size: 10.5px; margin-top: 2px; }
+.parcelBindHero small { font-size: 12px; margin-top: 2px; }
 .parcelBindDot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--clay); box-shadow: 0 0 0 4px var(--clay-soft); }
 .parcelBindDot.on { background: var(--pine); box-shadow: 0 0 0 4px var(--pine-soft); }
 .parcelBottomActions { display: flex; gap: 8px; margin-top: 12px; }
@@ -3121,16 +3121,16 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .sourceNotes > div { padding: 10px 0; }
 .sourceNotes > div + div { border-top: 1px solid var(--line); }
 .sourceNotes b { display: block; font-size: 12.5px; color: var(--ink); }
-.sourceNotes small { font-size: 11px; line-height: 1.55; margin-top: 2px; }
+.sourceNotes small { font-size: 12px; line-height: 1.55; margin-top: 2px; }
 
 @media (max-width: 355px) {
   .pulseDay { min-height: 64px; }
-  .pulseDay small { font-size: 8px; }
+  .pulseDay small { font-size: 12px; }
   .noticeQuickActions { padding-right: 7px; }
   .noticeIconBtn { width: 28px; height: 28px; }
   .dayEventCard { gap: 8px; padding-left: 12px; }
   .dayEventTime { width: 48px; }
-  .noticeActionGrid .soft { font-size: 11.5px; }
+  .noticeActionGrid .soft { font-size: 12px; }
 }
 
 
@@ -3140,7 +3140,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .guideBadge {
   flex: none;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   padding: 4px 8px;
   border-radius: 999px;
@@ -3161,7 +3161,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   border-radius: 11px;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.3px;
   background: var(--clay-soft);
@@ -3169,7 +3169,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 }
 .pdfFileRow .grow { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pdfFileRow b { font-size: 14px; line-height: 1.3; }
-.pdfFileRow small { font-size: 11.5px; color: var(--muted); }
+.pdfFileRow small { font-size: 12px; color: var(--muted); }
 .guidePdfBtn { flex: none; min-height: 34px; padding: 6px 11px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; width: auto !important; }
 
 .guideDetail { display: flex; flex-direction: column; gap: 12px; }
@@ -3224,7 +3224,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--pine);
 }
 .guideActions { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; }
@@ -3239,7 +3239,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 /* ===== v1.6.0: 成绩/考试、倒计时、欢迎引导、设置 ===== */
 .eduHero { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
 .eduHero b { display: block; font-size: 15px; }
-.eduHero small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.eduHero small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .eduRefresh { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 6px 10px; }
 /* 通用 .soft 按钮默认 width:100%，在 hero 卡片里会把标题挤成竖排，这里恢复按内容收缩。 */
 .eduHero .eduRefresh { width: auto; flex: none; min-height: 34px; padding: 6px 12px; border-radius: 12px; white-space: nowrap; }
@@ -3247,16 +3247,16 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .eduStats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 10px; margin-top: 10px; }
 .eduStats > div { text-align: center; }
 .eduStats b { display: block; font-size: 19px; color: var(--pine); }
-.eduStats small { font-size: 10.5px; color: var(--muted); }
+.eduStats small { font-size: 12px; color: var(--muted); }
 .eduFailNum { color: var(--clay) !important; }
 .eduTermBlock { padding: 6px 14px 8px; margin-top: 10px; }
 .eduTermHead { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
 .eduTermHead b { font-size: 13.5px; }
-.eduTermHead small { color: var(--muted); font-size: 11px; }
+.eduTermHead small { color: var(--muted); font-size: 12px; }
 .eduScoreRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .eduScoreRow:last-child { border-bottom: 0; }
 .eduScoreRow b { display: block; font-size: 14px; font-weight: 600; }
-.eduScoreRow small { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
+.eduScoreRow small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .eduScore { font-style: normal; font-weight: 700; font-size: 16px; color: var(--pine); min-width: 44px; text-align: right; }
 .eduScore.fail { color: var(--clay); }
 .eduAuthCard { padding: 14px; margin-top: 10px; }
@@ -3268,12 +3268,12 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .eduExamTop { display: flex; align-items: center; gap: 10px; }
 .eduExamDate { text-align: center; min-width: 56px; }
 .eduExamDate b { display: block; font-size: 14px; }
-.eduExamDate small { color: var(--muted); font-size: 10.5px; }
+.eduExamDate small { color: var(--muted); font-size: 12px; }
 .eduExamTop .grow b { display: block; font-size: 14.5px; }
-.eduExamTop .grow small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.eduExamTop .grow small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .eduExamDays { font-style: normal; font-size: 12px; font-weight: 700; color: var(--pine); white-space: nowrap; }
 .eduExamDays.soon { color: var(--clay); }
-.eduExamMeta { display: block; color: var(--muted); font-size: 11px; margin-top: 6px; }
+.eduExamMeta { display: block; color: var(--muted); font-size: 12px; margin-top: 6px; }
 .eduExamRemindBtn { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 12px; padding: 6px 10px; width: auto; min-height: 36px; border-radius: 12px; }
 .eduTermChips { margin-top: 8px; }
 .countdownCard { padding: 2px 0; }
@@ -3281,33 +3281,33 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .countdownDays { display: flex; flex-direction: column; align-items: center; min-width: 42px; }
 .countdownDays b { font-size: 19px; color: var(--clay); line-height: 1.1; }
 .countdownDays b:not(:only-child) { white-space: nowrap; }
-.countdownDays small { font-size: 9.5px; color: var(--muted); }
+.countdownDays small { font-size: 12px; color: var(--muted); }
 .onboardCard { padding: 6px 2px; }
 .onboardList { list-style: none; margin: 10px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .onboardList li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.55; }
 .onboardList i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--pine-soft); color: var(--pine); font-size: 12px; font-style: normal; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
 .onboardActions { display: flex; flex-direction: column; gap: 8px; }
 .watchCheckRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
-.settingsHint { color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.settingsHint { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 .courseShareBtn { width: 100%; margin-top: 8px; }
-.errorDetail { display: block; margin-top: 4px; font-size: 11px; opacity: .72; font-weight: 500; word-break: break-word; }
+.errorDetail { display: block; margin-top: 4px; font-size: 12px; opacity: .72; font-weight: 500; word-break: break-word; }
 
 /* ===== v1.8.0: 成绩筛选与趋势、考试导出、空教室、常用地点 ===== */
 .eduTrendCard { padding: 12px 14px; margin-top: 10px; }
 .eduTrendHead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
 .eduTrendHead b { font-size: 13.5px; }
-.eduTrendHead small { color: var(--muted); font-size: 11.5px; }
+.eduTrendHead small { color: var(--muted); font-size: 12px; }
 .eduTrend { display: flex; align-items: stretch; gap: 10px; height: 116px; padding-top: 4px; overflow-x: auto; }
 .eduTrendCol { flex: 1; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .eduTrendBar { flex: 1; width: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
-.eduTrendCol em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--pine); line-height: 1.2; }
+.eduTrendCol em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--pine); line-height: 1.2; }
 .eduTrendCol i { display: block; width: 58%; max-width: 26px; min-width: 12px; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, var(--pine), var(--pine-2)); box-shadow: 0 2px 8px rgba(20, 100, 216, 0.18); }
-.eduTrendCol small { font-size: 10px; color: var(--muted); white-space: nowrap; line-height: 1.2; }
+.eduTrendCol small { font-size: 12px; color: var(--muted); white-space: nowrap; line-height: 1.2; }
 .eduScoreTools { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .eduScoreTools .search { margin: 0; flex: 1; min-width: 0; width: 100%; }
 .eduExamActions .eduExamExport { width: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 0 12px; font-size: 12.5px; }
-.chips button small { display: block; font-size: 9.5px; font-weight: 500; opacity: 0.72; margin-top: 1px; }
+.chips button small { display: block; font-size: 12px; font-weight: 500; opacity: 0.72; margin-top: 1px; }
 .eduTermChips button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 12px; line-height: 1.25; }
 .eduPeriodChips button { min-height: 40px; }
 
@@ -3319,15 +3319,15 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .roomToday { width: auto; flex: none; min-height: 36px; padding: 6px 12px; border-radius: 12px; }
 .roomSummary { display: flex; align-items: center; gap: 10px; padding: 6px 4px 4px; }
 .roomSummary b { display: block; font-size: 14px; }
-.roomSummary small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.roomSummary small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .roomFilters { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
-.roomToggle { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); padding: 0 4px 8px; }
+.roomToggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 0 4px 8px; }
 .roomToggle input { accent-color: var(--pine); }
 .roomCard { display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-top: 8px; }
 .roomCard b { display: block; font-size: 14.5px; }
-.roomCard small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.roomCard small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .roomBusy { color: var(--clay) !important; }
-.roomBadge { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--pine); background: var(--pine-soft); border-radius: 999px; padding: 4px 9px; white-space: nowrap; flex: none; }
+.roomBadge { font-style: normal; font-size: 12px; font-weight: 700; color: var(--pine); background: var(--pine-soft); border-radius: 999px; padding: 4px 9px; white-space: nowrap; flex: none; }
 .roomBadge.full { color: #fff; background: linear-gradient(135deg, var(--pine), var(--pine-2)); }
 :root[data-mode="dark"] .roomBadge.full { color: #081c3a; }
 
@@ -3335,29 +3335,29 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .placeHead { display: flex; align-items: center; gap: 10px; }
 .placePin { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--pine-soft); color: var(--pine); flex: none; }
 .placeHead b { display: block; font-size: 15px; }
-.placeHead small { display: block; color: var(--pine); font-size: 11px; margin-top: 1px; }
+.placeHead small { display: block; color: var(--pine); font-size: 12px; margin-top: 1px; }
 .placeWhere { margin: 9px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.5; }
 .placeDetail { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .placeActions { margin-top: 10px; gap: 8px; }
 .placeActions .soft { width: auto; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; min-height: 36px; border-radius: 12px; }
 .placeMore { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-top: 10px; }
 .placeMore b { display: block; font-size: 13.5px; }
-.placeMore small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.45; }
+.placeMore small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.45; }
 .placeMoreBtn { width: auto; flex: none; min-height: 34px; padding: 6px 12px; border-radius: 12px; font-size: 12px; }
 
 /* ===== v1.9.0: 绩点规划、成绩分享、空教室增强、检查更新 ===== */
 .gpaPlanCard { padding: 12px 14px; margin-top: 10px; }
 .gpaPlanHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .gpaPlanHead b { font-size: 13.5px; }
-.gpaPlanHead small { font-size: 11px; color: var(--muted); }
+.gpaPlanHead small { font-size: 12px; color: var(--muted); }
 .gpaPlanInputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.gpaPlanInputs label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+.gpaPlanInputs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .gpaPlanInputs input { width: 100%; min-width: 0; background: var(--input); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; color: var(--ink); font-size: 14px; font-weight: 700; font-family: inherit; }
 .gpaPlanResult { margin: 10px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--pine); line-height: 1.5; }
 .gpaPlanResult.bad { color: var(--clay); }
-.gpaPlanNote { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+.gpaPlanNote { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .eduShareRow { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 4px; }
-.eduShareRow .roomToggle { padding: 0; flex: 1; min-width: 0; font-size: 11.5px; }
+.eduShareRow .roomToggle { padding: 0; flex: 1; min-width: 0; font-size: 12px; }
 .eduShareRow .eduShareBtn { width: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 12px; border-radius: 12px; font-size: 12px; white-space: nowrap; }
 .eduRiskToggle { padding-top: 2px; }
 .roomToggleRow { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 4px 8px; }
@@ -3365,7 +3365,7 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .roomSummary .roomCopyBtn { width: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 6px 11px; border-radius: 12px; font-size: 12px; white-space: nowrap; }
 .updateCard { padding: 12px 14px; margin-top: 10px; }
 .updateCard b { display: block; font-size: 14px; }
-.updateCard small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+.updateCard small { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
 .updateTop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .updateTop small { margin-top: 0; flex: none; }
 .updateNotes { margin: 8px 0 10px; padding-left: 18px; color: var(--ink); font-size: 12px; line-height: 1.65; }
@@ -3390,15 +3390,485 @@ nav.kbdHide { transform: translate(-50%, 140%); opacity: 0; pointer-events: none
 .placeFav.fav { color: var(--gold); background: var(--gold-soft); border-color: transparent; }
 
 .eduShareRow { flex-direction: column; align-items: stretch; gap: 8px; }
-.eduShareRow .roomToggle { padding: 0; font-size: 11.5px; }
+.eduShareRow .roomToggle { padding: 0; font-size: 12px; }
 .eduShareBtns { display: flex; gap: 8px; }
 .eduShareBtns .eduShareBtn { flex: 1; justify-content: center; width: auto; }
 
 .secureBox { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-.secureBox p { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.secureBox p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
 .secureBox input { width: 100%; min-width: 0; background: var(--input); border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; color: var(--ink); font-size: 13.5px; font-family: inherit; }
 .secureBox .row { margin-top: 2px; }
 .backupCard .secureBox { border-top: 1px solid var(--line); border-radius: 0 0 18px 18px; }
 
 .lockSwitch { width: 20px; height: 20px; accent-color: var(--pine); flex: none; }
 
+/* ===== v1.11.0: 应用内更新、截屏保护、重修模拟 ===== */
+.updateDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--clay); margin-left: 3px; vertical-align: top; }
+.updateAsset { display: block; font-size: 12px; color: var(--muted); margin: 2px 0 8px; line-height: 1.5; }
+.updateProgress { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.updateProgressBar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.updateProgressBar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--pine), var(--pine-2)); transition: width 0.25s ease; }
+.updateErr { color: var(--clay) !important; }
+.updateCard .row .primary, .updateCard .row .soft { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.gpaPlanInputs select { width: 100%; min-width: 0; background: var(--input); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; color: var(--ink); font-size: 12.5px; font-weight: 600; font-family: inherit; }
+
+
+/* ---------- v1.12.0：全局搜索 / 学业摘要 / 考试周 / 本地备份 ---------- */
+.homeSearch { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--muted); font-size: 12.5px; box-shadow: var(--shadow); text-align: left; }
+.homeSearch span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homeSearch svg:first-child { color: var(--pine); flex: none; }
+.homeSearch svg:last-child { opacity: 0.55; flex: none; }
+.searchInputWrap { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--input); border: 1px solid var(--line); margin-bottom: 8px; }
+.searchInputWrap > svg { color: var(--pine); flex: none; }
+.searchInputWrap input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; font-family: inherit; }
+.searchClear { border: 0; background: transparent; color: var(--muted); padding: 2px; display: grid; place-items: center; }
+.searchGroup { margin-top: 10px; }
+.searchGroup .section { margin: 6px 2px 4px; }
+.searchGroup .section h2 { font-size: 13px; }
+.searchGroup .section small { color: var(--muted); font-size: 12px; }
+.searchList { padding: 2px 12px; }
+.searchList .line { align-items: center; }
+.searchList .line b { display: block; font-size: 13.5px; }
+.searchList .line small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.academicCard { padding: 14px; margin-top: 10px; }
+.academicHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.academicHead b { font-size: 14px; color: var(--ink); }
+.academicHead small { font-size: 12px; color: var(--muted); text-align: right; }
+.academicGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.academicGrid > div { padding: 10px 11px; border-radius: 13px; background: var(--input); }
+.academicGrid small { display: block; color: var(--muted); font-size: 12px; }
+.academicGrid b { display: block; font-size: 21px; color: var(--pine); line-height: 1.25; margin: 2px 0; }
+.academicGrid em { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
+.academicGrid em.up { color: #1f9d73; font-weight: 700; }
+.academicGrid em.down { color: var(--clay); font-weight: 700; }
+.academicCourses { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.academicCourses > span { padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); }
+.academicCourses small { display: block; font-size: 12px; color: var(--muted); }
+.academicCourses b { display: block; font-size: 12.5px; color: var(--ink); margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.academicCourses em { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
+.academicDist { margin-top: 12px; }
+.academicDistBar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--line); }
+.academicDistBar i { display: block; border-radius: 999px; }
+.dist-90 { background: #1464d8; } .dist-80 { background: #2f9e7a; } .dist-70 { background: #d8a33a; }
+.dist-60 { background: #e08a45; } .dist-fail { background: #d9534f; } .dist-other { background: #8a97ab; }
+.academicDistLegend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 7px; }
+.academicDistLegend span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.academicDistLegend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.academicRisk { display: block; margin-top: 9px; color: var(--clay); font-size: 12px; }
+
+.examPlanCard { padding: 13px 14px; margin-top: 10px; }
+.examPlanHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.examPlanHead b { font-size: 14px; color: var(--ink); }
+.examPlanHead small { font-size: 12px; color: var(--muted); text-align: right; }
+.examPlanDay { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-top: 1px solid var(--line); }
+.examPlanDate { width: 58px; flex: none; text-align: center; padding: 5px 4px; border-radius: 11px; background: var(--input); }
+.examPlanDate b { display: block; font-size: 12px; color: var(--ink); }
+.examPlanDate small { display: block; font-size: 12px; color: var(--muted); }
+.examPlanDay.today .examPlanDate { background: var(--pine); }
+.examPlanDay.today .examPlanDate b, .examPlanDay.today .examPlanDate small { color: #fff; }
+.examPlanList { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.examPlanList small { font-size: 12px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.examPlanList small b { color: var(--muted); font-weight: 600; margin-right: 3px; }
+.examWarn { display: flex; align-items: flex-start; gap: 4px; font-style: normal; font-size: 12px; color: var(--clay); line-height: 1.45; }
+.examWarn svg { flex: none; margin-top: 1px; }
+.examCount { flex: none; font-style: normal; font-size: 12px; padding: 3px 7px; border-radius: 999px; background: var(--input); color: var(--muted); margin-top: 2px; }
+.examCount.multi { background: rgba(228, 123, 45, 0.16); color: var(--clay); font-weight: 700; }
+.examPlanMeta { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+.localBackupCard { padding: 13px 14px; margin: 10px 0; }
+.localBackupHead b { display: block; font-size: 14px; color: var(--ink); }
+.localBackupHead small { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.localBackupRow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.localBackupRow .grow { min-width: 0; }
+.localBackupRow b { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); }
+.localBackupRow small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.localBackupRow em { font-style: normal; font-size: 12px; padding: 1px 6px; border-radius: 999px; background: var(--input); color: var(--muted); }
+.localBackupRow em.auto { background: rgba(20, 100, 216, 0.13); color: var(--pine); }
+.localRestore { flex: none; min-height: 32px; padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+.localDelete { flex: none; margin: 0; font-size: 12px; color: var(--muted); padding: 4px 2px; }
+.localBackupBtn { display: block; width: 100%; margin-top: 10px; padding: 8px 10px; border-radius: 11px; font-size: 12px; }
+.line.privacyRow > .grow:last-child { margin-left: 0; flex: 1 1 auto; flex-shrink: 1; color: var(--ink); }
+:root[data-mode="dark"] .examPlanDay.today .examPlanDate b, :root[data-mode="dark"] .examPlanDay.today .examPlanDate small { color: #081c3a; }
+:root[data-mode="dark"] .academicGrid em.up { color: #6fe0b5; }
+
+/* ---------- v1.13.0：课表早报 / 课程独立提醒 / 校历节点 / 稍后提醒 / 课表统计 ---------- */
+.calMilestones { display: flex; flex-direction: column; gap: 4px; margin-top: 0; padding-top: 8px; border-top: 1px dashed var(--line); width: 100%; text-align: left; }
+.calMilestone { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.calMilestone b { flex: none; font-size: 12px; color: var(--ink); font-weight: 700; }
+.calMilestone em { flex: none; font-style: normal; font-size: 12px; color: var(--pine); font-weight: 700; white-space: nowrap; }
+.calMilestone small { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.calMilestone.examWeek em { color: var(--clay); }
+
+.courseReminderCard { margin: 10px 0 2px; padding: 2px 12px; }
+.courseReminderRow { align-items: center; }
+.courseReminderRow select { flex: none; max-width: 46%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--input); color: var(--ink); font-size: 12px; font-family: inherit; }
+.courseReminderRow small { color: var(--muted); }
+
+.scheduleStatsCard { padding: 13px 14px; margin-top: 10px; }
+.scheduleStatsHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.scheduleStatsHead b { font-size: 13.5px; color: var(--ink); }
+.scheduleStatsHead small { font-size: 12px; color: var(--muted); text-align: right; }
+.scheduleStatsGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.scheduleStatsGrid > div { padding: 8px 10px; border-radius: 12px; background: var(--input); display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px; }
+.scheduleStatsGrid small { width: 100%; font-size: 12px; color: var(--muted); }
+.scheduleStatsGrid b { font-size: 17px; color: var(--pine); line-height: 1.2; }
+.scheduleStatsGrid em { font-style: normal; font-size: 12px; color: var(--muted); }
+.scheduleStatsBars { display: flex; align-items: flex-end; gap: 6px; height: 42px; margin-top: 10px; }
+.scheduleStatsBars > span { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.scheduleStatsBars i { display: block; width: 100%; max-width: 22px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, var(--pine), var(--pine-2, #5b9cf0)); min-height: 4px; opacity: 0.85; }
+.scheduleStatsBars small { font-size: 12px; color: var(--muted); line-height: 1; }
+
+.alertRowWrap + .alertRowWrap { border-top: 1px solid var(--line); }
+.alertRowWrap > .alertRow { padding-bottom: 6px; }
+.alertSnoozeRow { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px 41px; }
+.alertSnoozeRow button { border: 1px solid var(--line); background: var(--surface-2, var(--input)); color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; }
+.alertSnoozeRow button:active { background: var(--pine-soft); color: var(--pine); border-color: var(--pine); }
+
+/* ---------- v1.14.0：整合与页面精修 ---------- */
+.homeMoreToggle, .shareScheduleBtn, .eduToolsToggle {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 12px 14px; margin: 2px 0 12px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-card); text-align: left;
+}
+.homeMoreToggle b, .shareScheduleBtn b, .eduToolsToggle b { display: block; font-size: 13px; color: var(--ink); }
+.homeMoreToggle small, .shareScheduleBtn small, .eduToolsToggle small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homeMoreToggle .grow, .shareScheduleBtn .grow, .eduToolsToggle .grow { min-width: 0; }
+.homeMoreToggle > svg:last-child, .shareScheduleBtn > svg:last-child, .eduToolsToggle > svg:last-child { flex: none; color: var(--muted); transition: transform 0.2s ease; }
+.homeMoreToggle.open > svg:last-child, .shareScheduleBtn.open > svg:last-child, .eduToolsToggle.open > svg:last-child { transform: rotate(180deg); }
+.homeMoreIcon { width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--pine-soft); color: var(--pine); }
+.homeMoreBody { margin-top: -2px; }
+.homeMoreBody > .card:first-child { margin-top: 0; }
+.profileSubHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 2px 7px; }
+.profileSubHead b { font-size: 12.5px; color: var(--ink); font-weight: 700; }
+.profileSubHead small { font-size: 12px; color: var(--muted); text-align: right; }
+.shareScheduleBtn { margin-top: 4px; }
+.scheduleShareCard { padding: 2px 12px; margin-top: -4px; }
+.scheduleShareCard .line { width: 100%; }
+.settingsInlineHint { display: block; padding: 2px 0 12px; margin: 0; }
+
+.eduToolsToggle { margin: 10px 0 8px; }
+.eduToolsBody > .gpaPlanCard:first-child { margin-top: 0; }
+.eduToolsHint { margin: -2px 2px 10px; }
+.examPlanMoreBtn { display: flex; width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 11px; font-size: 12px; min-height: 34px; }
+
+.alertGroupLabel { display: flex; align-items: center; justify-content: space-between; padding: 9px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.alertGroupLabel.overdue { color: var(--clay); }
+.alertGroupLabel small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.alertGroupLabel + .alertRowWrap { border-top: 0; }
+.alertGroupLabel ~ .alertRowWrap + .alertRowWrap { border-top: 1px solid var(--line); }
+.alertSnoozeToggle { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
+.alertSnoozeToggle[aria-expanded="true"] { background: var(--pine-soft); color: var(--pine); border-color: var(--pine); }
+
+/* 统一触控与交互细节 */
+.homeMoreToggle:active, .shareScheduleBtn:active, .eduToolsToggle:active { transform: scale(0.995); }
+.alertSnoozeToggle:active, .examPlanMoreBtn:active { opacity: 0.8; }
+@media (max-width: 360px) {
+  .profileSubHead small { display: none; }
+  .alertSnoozeToggle { padding: 0 6px; }
+}
+
+/* v1.14.0 视觉收口：分区标题与品牌蓝统一、提醒分组分隔 */
+.section h2:before { background: var(--pine); }
+.alertGroupLabel:not(:first-child) { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.settings .manageHint { margin: 0; padding: 0 0 12px; }
+
+/* ---------- v1.15.0：UI 与动效适配升级 ---------- */
+/* 页面切换：跟随底部 Dock 方向的轻量滑入，减少生硬跳变 */
+.pageMain.page-in-right { animation: pageInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.pageMain.page-in-left { animation: pageInLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes pageInRight {
+  from { opacity: 0.55; transform: translate3d(18px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes pageInLeft {
+  from { opacity: 0.55; transform: translate3d(-18px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 底部弹层：柔和遮罩 + 上滑展开 */
+.scrim {
+  background: rgba(8, 18, 36, 0.5);
+  backdrop-filter: blur(3px) saturate(120%);
+  -webkit-backdrop-filter: blur(3px) saturate(120%);
+  animation: scrimIn 0.2s ease-out backwards;
+}
+.sheet {
+  animation: sheetSpring 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  box-shadow: 0 -18px 44px rgba(8, 20, 44, 0.24);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+@keyframes sheetSpring {
+  from { opacity: 0.82; transform: translate3d(0, 30px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 折叠区 / 展开面板：轻柔落下，避免内容突兀出现 */
+.homeMoreBody, .scheduleShareCard, .eduToolsBody, .alertSnoozeRow {
+  animation: foldIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes foldIn {
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 统一按压反馈：可点击卡片与列表行有轻微回弹 */
+.line, .statCard, .lifeItem, .courseRow, .calendarCard, .nextCard, .parcelCard,
+.homeSearch, .homeMoreToggle, .shareScheduleBtn, .eduToolsToggle, .chip, .circle,
+.alertSnoozeToggle, .alertDoneBtn, .iconGhostBtn, .eduToolsToggle, .examPlanMoreBtn {
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.line:active, .statCard:active, .lifeItem:active, .calendarCard:active, .nextCard:active,
+.parcelCard:active, .homeSearch:active, .homeMoreToggle:active, .shareScheduleBtn:active,
+.eduToolsToggle:active, .chip:active, .circle:active, .alertSnoozeToggle:active,
+.alertDoneBtn:active, .iconGhostBtn:active, .examPlanMoreBtn:active {
+  transform: scale(0.985);
+}
+@media (hover: hover) {
+  .line:hover { background-color: color-mix(in srgb, var(--pine) 4%, transparent); }
+  .calendarCard:hover, .nextCard:hover, .homeMoreToggle:hover, .shareScheduleBtn:hover, .eduToolsToggle:hover {
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--pine) 12%, transparent);
+  }
+}
+
+/* 键盘 / 无障碍焦点态 */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* 细节：滚动条、选中与文本渲染 */
+::selection { background: color-mix(in srgb, var(--pine) 24%, transparent); }
+.sheet::-webkit-scrollbar { width: 4px; }
+.sheet::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ——— v1.16.0：重复提醒 / 首页布局 / 学期报告 / 校历提醒 ——— */
+.fieldHint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.homeLayoutCard .line { align-items: flex-start; }
+.homeLayoutCard .line .lockSwitch { margin-top: 3px; }
+.homeLayoutActions { margin-top: 12px; }
+.homeLayoutActions .soft { height: 42px; }
+.termReportPanel { display: flex; flex-direction: column; gap: 12px; }
+.termReportHero {
+  position: relative; overflow: hidden; border: none; padding: 20px 18px 18px;
+  background: linear-gradient(135deg, #1464d8 0%, #0d49a8 58%, #102f73 100%);
+  color: #fff; box-shadow: 0 18px 40px color-mix(in srgb, var(--pine) 28%, transparent);
+}
+.termReportHero::after {
+  content: ""; position: absolute; right: -46px; top: -56px; width: 180px; height: 180px;
+  border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.24), rgba(255,255,255,0));
+  pointer-events: none;
+}
+.termReportHeroTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.termReportBadge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px;
+  background: rgba(255,255,255,0.18); font-size: 12px; font-weight: 650;
+}
+.termReportTerm { font-size: 12px; color: rgba(255,255,255,0.82); }
+.termReportHero h2 { margin: 14px 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; }
+.termReportHero p { margin: 0 0 16px; font-size: 12.5px; line-height: 1.55; color: rgba(255,255,255,0.82); }
+.termReportHero .primary { background: #fff; color: #0f4fb8; box-shadow: 0 6px 18px rgba(0,0,0,0.16); }
+.termReportSection { padding: 15px 15px 14px; }
+.termReportSectionHead { display: flex; align-items: center; gap: 10px; }
+.termReportSectionHead .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.termReportSectionHead b { font-size: 15px; color: var(--ink); }
+.termReportSectionHead small { font-size: 12px; color: var(--muted); }
+.termReportIcon {
+  width: 34px; height: 34px; border-radius: 11px; background: var(--pine-soft); color: var(--pine);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.termReportStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 13px; }
+.termReportStats > div {
+  background: var(--surface-2); border-radius: 13px; padding: 9px 7px 8px; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+}
+.termReportStats small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.termReportStats b { font-size: 22px; line-height: 1.15; color: var(--ink); font-weight: 780; letter-spacing: -0.01em; }
+.termReportStats b.warn { color: var(--clay); }
+.termReportStats em { font-style: normal; font-size: 12px; color: var(--muted); }
+.termReportBusiest { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.termReportBusiest b { color: var(--ink); margin-left: 4px; }
+.termReportBars { height: 116px; margin-top: 12px; }
+.termReportCourseRows { margin-top: 12px; display: flex; flex-direction: column; gap: 7px; }
+.termReportCourseRows > div {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 11px;
+  background: var(--surface-2); font-size: 12px; min-width: 0;
+}
+.termReportCourseRows small { color: var(--muted); flex: none; }
+.termReportCourseRows b { flex: 1; min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.termReportCourseRows em { font-style: normal; color: var(--pine); font-weight: 650; flex: none; }
+.termReportDist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.termReportDist span { padding: 4px 9px; border-radius: 999px; background: var(--pine-soft); color: var(--pine); font-size: 12px; }
+.termReportEmpty {
+  margin-top: 12px; display: flex; align-items: center; gap: 9px; padding: 11px 12px;
+  border-radius: 13px; background: var(--surface-2); color: var(--muted); font-size: 12px; line-height: 1.5;
+}
+.termReportEmpty svg { flex: none; color: var(--pine); }
+.termReportEmpty .soft { flex: none; height: 32px; padding: 0 10px; font-size: 12px; }
+.termReportExamLine { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 13px; background: var(--surface-2); }
+.termReportExamLine b { font-size: 19px; color: var(--ink); }
+.termReportExamLine span { font-size: 12px; color: var(--muted); }
+.termReportShareBottom { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; }
+.termReportEntryBtn { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; margin-top: 10px; padding: 0 13px; font-size: 13px; }
+.termReportEntryBtn svg:last-child { margin-left: auto; }
+
+/* ——— v1.17.0：信息架构精简、可读性、提醒编辑与诊断 ——— */
+.homeFlow { display: flex; flex-direction: column; }
+.homeModule { display: block; }
+.homeMoreWrap { display: block; }
+.homeMoreBody { display: flex; flex-direction: column; }
+.homeMoreModule { display: block; }
+.nextCard.empty { min-height: 0; padding: 16px 18px 15px; }
+.nextCard.empty h2 { font-size: 19px; margin-bottom: 4px; }
+.nextCard.empty p { margin: 0 0 12px; font-size: 12.5px; }
+
+/* 个人页：折叠校园服务与官网，缩短页面 */
+.profileFold { padding: 0; overflow: hidden; }
+.profileFold > summary {
+  list-style: none; display: flex; align-items: center; gap: 10px;
+  padding: 14px 15px; cursor: pointer; min-height: 58px;
+}
+.profileFold > summary::-webkit-details-marker { display: none; }
+.profileFold > summary .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.profileFold > summary b { font-size: 14px; color: var(--ink); }
+.profileFold > summary small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.profileFold > summary > svg { flex: none; color: var(--muted); transition: transform 0.2s ease; }
+.profileFold[open] > summary > svg { transform: rotate(180deg); }
+.profileFoldIcon {
+  width: 36px; height: 36px; flex: none; border-radius: 11px;
+  display: grid; place-items: center; background: var(--pine-soft); color: var(--pine);
+}
+.profileFoldBody { padding: 0 0 6px; border-top: 1px solid var(--line); }
+.profileFoldBody .profileSubHead { padding: 0 14px; margin-top: 12px; }
+.profileFoldBody .profileMiniList { margin: 0 12px; box-shadow: none; padding: 0 2px; }
+.profileFoldBody .lifeGrid { margin-top: 2px; }
+.profileFoldBody .serviceGrid { margin-top: 2px; }
+
+/* 校园页：校园服务快捷网格 */
+.campusServices { padding: 12px 12px 10px; margin-bottom: 12px; }
+.campusQuickHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 3px 9px; }
+.campusQuickHead b { font-size: 14px; color: var(--ink); }
+.campusQuickHead small { font-size: 12px; color: var(--muted); }
+.campusQuickGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.campusQuickItem {
+  display: flex; align-items: center; gap: 8px; padding: 9px 9px; min-height: 52px;
+  border-radius: 13px; background: var(--surface-2); text-align: left; color: var(--ink);
+}
+.campusQuickItem .grow { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.campusQuickItem b { font-size: 13px; font-weight: 700; }
+.campusQuickItem small {
+  font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.campusQuickIcon {
+  width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center;
+  background: var(--pine-soft); color: var(--pine);
+}
+
+/* 提醒健康诊断与权限状态 */
+.statusPill {
+  flex: none; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 650;
+  background: var(--surface-2); color: var(--muted);
+}
+.statusPill.ok { background: var(--pine-soft); color: var(--pine); }
+.statusPill.warn { background: var(--clay-soft); color: var(--clay); }
+.reminderHealthCard { padding: 13px 14px; margin-bottom: 12px; }
+.reminderHealthHead { display: flex; align-items: center; gap: 9px; }
+.reminderHealthHead .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.reminderHealthHead b { font-size: 13.5px; color: var(--ink); }
+.reminderHealthHead small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.reminderHealthIcon {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--pine-soft); color: var(--pine); flex: none;
+}
+.reminderHealthGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+.reminderHealthGrid > div {
+  background: var(--surface-2); border-radius: 12px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+}
+.reminderHealthGrid small { font-size: 12px; color: var(--muted); }
+.reminderHealthGrid b { font-size: 19px; line-height: 1.2; color: var(--ink); }
+.reminderHealthGrid em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.reminderHealthNext {
+  display: flex; align-items: center; gap: 6px; margin-top: 9px; padding: 8px 10px;
+  border-radius: 11px; background: var(--surface-2); font-size: 12px; color: var(--muted);
+}
+.reminderHealthNext .grow { min-width: 0; overflow-wrap: anywhere; }
+.reminderHealthNext b { color: var(--ink); }
+.reminderHealthNext svg { flex: none; color: var(--pine); }
+.reminderHealthWarn {
+  display: flex; align-items: center; gap: 7px; margin-top: 8px; padding: 8px 10px;
+  border-radius: 11px; background: var(--clay-soft); color: var(--clay); font-size: 12px; line-height: 1.45;
+}
+.reminderHealthWarn svg { flex: none; }
+.reminderHealthWarn .grow { min-width: 0; }
+.reminderHealthWarn .soft { flex: none; min-height: 34px; padding: 0 10px; font-size: 12px; }
+
+/* 提醒行：整行信息可点开编辑，按钮更易点按 */
+.alertMainBtn.alertTaskMain { padding: 0; min-height: 44px; }
+.alertEditHint { flex: none; color: var(--muted); opacity: 0.72; }
+.iconGhostBtn { width: 40px; height: 40px; }
+.alertSnoozeToggle { height: 40px; padding: 0 10px; font-size: 12px; }
+.alertDoneBtn { height: 40px; padding: 0 10px; font-size: 12px; }
+.alertSnoozeRow button { font-size: 12px; padding: 8px 11px; min-height: 36px; }
+.alertRow { gap: 6px; }
+.textAction { min-height: 36px; padding: 6px 5px; font-size: 12px; }
+.chip { height: 40px; }
+.taskSkipBtn { width: 100%; min-height: 42px; margin: 2px 0 10px; }
+.repeatUntilField input[type="date"] { min-height: 44px; }
+
+/* 首页布局设置：排序与分组 */
+.homeLayoutCard .homeLayoutRow { align-items: center; }
+.homeLayoutRow { align-items: center; }
+.homeLayoutRow .grow { min-width: 0; }
+.homeLayoutMoves { flex: none; display: inline-flex; gap: 4px; }
+.homeLayoutMoves .iconGhostBtn { width: 34px; height: 34px; }
+.homeLayoutGroupLabel {
+  padding: 12px 2px 6px; font-size: 12px; font-weight: 700; color: var(--pine);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.homeLayoutGroupLabel small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.homeLayoutCard .homeLayoutRow .lockSwitch { margin-top: 0; }
+
+/* 可读性兜底：密集课表网格保留紧凑字号，其余辅助文字不低于 12px */
+.ttAxis span { font-size: 9px; }
+.ttAxis span b { font-size: 10.5px; }
+.ttAxis span small { font-size: 8.5px; line-height: 1.1; transform: scale(0.92); }
+.ttCourseName { font-size: 10.5px; line-height: 1.25; }
+.weekPickCell small { font-size: 10.5px; }
+.lessonTime small { font-size: 10.5px; }
+.dayEventTime em { font-size: 10.5px; }
+.pulseDay small, .pulseDots u { font-size: 12px; }
+small { line-height: 1.45; }
+@media (max-width: 360px) {
+  .homeLayoutGroupLabel small { display: none; }
+  .alertTaskMain .alertEditHint { display: none; }
+  .iconGhostBtn { width: 38px; height: 38px; }
+  .alertSnoozeToggle, .alertDoneBtn { padding: 0 8px; }
+  .campusQuickItem { padding: 8px 7px; gap: 6px; }
+  .campusQuickItem small { display: none; }
+  .termReportStats { gap: 5px; }
+  .termReportStats b { font-size: 20px; }
+}
+
+/* v1.17.1 触控优化：任务行信息独占一行，操作按钮换行且满足 44px 触控尺寸 */
+.alertRowWrap > .alertRow { flex-wrap: wrap; }
+.alertMainBtn.alertTaskMain { flex: 1 1 100%; min-height: 44px; }
+.alertTaskMain + .alertSnoozeToggle,
+.alertTaskMain + .alertDoneBtn,
+.alertTaskMain + .iconGhostBtn { margin-left: auto; }
+.iconGhostBtn { width: 44px; height: 44px; }
+.alertSnoozeToggle { height: 44px; padding: 0 12px; }
+.alertDoneBtn { height: 44px; padding: 0 12px; }
+.alertSnoozeRow button { min-height: 40px; padding: 8px 12px; }
+.textAction { min-height: 44px; padding: 8px 6px; }
+.chip { height: 44px; }
+.homeLayoutMoves .iconGhostBtn { width: 40px; height: 40px; }
+.homeLayoutRow { padding-top: 10px; padding-bottom: 10px; }
+@media (max-width: 360px) {
+  .homeLayoutMoves .iconGhostBtn { width: 36px; height: 36px; }
+}
