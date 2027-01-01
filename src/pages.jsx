@@ -61,6 +61,7 @@ import {
   time,
 } from "./campus";
 import { APP_VERSION } from "./version";
+import { checkLatestRelease, UPDATE_PAGE } from "./update-check.js";
 import { NoticeEntry } from "./ParcelTools.jsx";
 import {
   activeTerm,
@@ -812,6 +813,30 @@ export function SettingsPanel({ ctx }) {
       return null;
     }
   });
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  function openReleaseUrl(url) {
+    try {
+      if (window.Connect?.openSite && window.Connect.openSite(url, "检查更新")) return;
+    } catch {}
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+  async function checkUpdate() {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    setUpdateInfo(null);
+    try {
+      const info = await checkLatestRelease(APP_VERSION);
+      setUpdateInfo({ kind: "done", ...info });
+      if (info.hasUpdate) tip("发现新版本 v" + info.latest);
+      else if (info.relation < 0) tip("当前 v" + APP_VERSION + " 高于 GitHub 最新发布 v" + info.latest);
+      else tip("当前已是最新版本 v" + APP_VERSION);
+    } catch (e) {
+      setUpdateInfo({ kind: "error", message: e.message || "网络异常" });
+    } finally {
+      setUpdateBusy(false);
+    }
+  }
   useEffect(() => {
     if (!nativeAlarm) return;
     const refresh = () => {
@@ -943,25 +968,72 @@ export function SettingsPanel({ ctx }) {
         </button>
         <button
           className="line"
-          onClick={() => {
-            const url = "https://github.com/119acc/nuist-campus/releases/latest";
-            try {
-              if (window.Connect?.openSite) {
-                window.Connect.openSite(url, "检查更新");
-                return;
-              }
-            } catch {}
-            window.open(url, "_blank", "noopener");
-          }}
+          onClick={checkUpdate}
+          disabled={updateBusy}
         >
-          <RefreshCw size={18} />
+          <RefreshCw size={18} className={updateBusy ? "spin" : ""} />
           <span className="grow">
             检查更新
-            <small>在 GitHub Releases 查看最新版本与安装包</small>
+            <small>
+              {updateBusy
+                ? "正在检查 GitHub Releases…"
+                : "对比 GitHub 最新 Release 并查看更新说明"}
+            </small>
           </span>
           <ChevronRight size={16} />
         </button>
       </div>
+      {updateInfo?.kind === "done" && updateInfo.hasUpdate && (
+        <div className="card updateCard" role="status">
+          <div className="updateTop">
+            <b>发现新版本 v{updateInfo.latest}</b>
+            <small>
+              {updateInfo.publishedAt ? "发布于 " + updateInfo.publishedAt : "当前 v" + APP_VERSION}
+            </small>
+          </div>
+          {updateInfo.notes?.length > 0 && (
+            <ul className="updateNotes">
+              {updateInfo.notes.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <div className="row">
+            <button
+              className="primary grow"
+              onClick={() => openReleaseUrl(updateInfo.url)}
+            >
+              前往下载页
+            </button>
+            <button className="soft grow" onClick={() => setUpdateInfo(null)}>
+              稍后再说
+            </button>
+          </div>
+          <small className="manageHint">
+            不会自动下载或安装；请在 Releases 页面选择对应 APK。
+          </small>
+        </div>
+      )}
+      {updateInfo?.kind === "done" && !updateInfo.hasUpdate && (
+        <div className="card updateCard" role="status">
+          <b>{updateInfo.relation < 0 ? "GitHub 尚未发布更新的版本" : "当前已是最新版本"}</b>
+          <small>
+            当前 v{APP_VERSION} · GitHub 最新发布 v{updateInfo.latest}
+            {updateInfo.relation < 0 ? "（本地版本更高，可能尚未发布到 GitHub）" : ""}
+          </small>
+        </div>
+      )}
+      {updateInfo?.kind === "error" && (
+        <div className="card updateCard" role="alert">
+          <b>检查更新失败</b>
+          <small>{updateInfo.message}（可稍后重试或直接打开发布页）</small>
+          <div className="row">
+            <button className="soft grow" onClick={() => openReleaseUrl(UPDATE_PAGE)}>
+              打开发布页
+            </button>
+          </div>
+        </div>
+      )}
       <p className="manageHint">
         设置保存在本机；选择「系统」时会跟随手机深浅色自动切换。
       </p>

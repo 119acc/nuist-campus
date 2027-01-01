@@ -1,4 +1,5 @@
 // 课表分享卡：用 Canvas 生成 PNG 图片分享（Android 走原生 shareImage，网页版回退为下载图片）。
+import { buildScoreCardData } from "./gpa-plan.js";
 const P = {
   bg: "#eef3fa",
   card: "#ffffff",
@@ -215,6 +216,119 @@ export function buildCourseCard({
   ctx.font = `500 24px ${FONT}`;
   ctx.fillText(progressText || "", x0, y + 50);
   ctx.fillText(footer, x0, H - 36 - 34);
+  return canvas;
+}
+
+/** 生成「成绩摘要」分享卡；课程明细默认不显示，开启后最多展示前 18 门。 */
+export function buildScoreCard(summary, rows, { includeDetails = false, dateLabel = "" } = {}) {
+  const data = buildScoreCardData(summary, rows, { includeDetails, maxRows: 18 });
+  const hasDetails = data.includeDetails && data.details.length > 0;
+  const W = 1080;
+  const H = hasDetails
+    ? 606 + data.details.length * 62 + (data.truncated ? 36 : 0) + 96
+    : 680;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const { x0, right } = frame(ctx, W, H);
+  const clay = "#e47b2d";
+
+  ctx.fillStyle = P.pine;
+  ctx.font = `700 26px ${FONT}`;
+  ctx.fillText("NUIST CAMPUS · 信大校园", x0, 118);
+  ctx.fillStyle = P.ink;
+  ctx.font = `800 58px ${FONT}`;
+  ctx.fillText("成绩摘要", x0, 198);
+  if (dateLabel) {
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 26px ${FONT}`;
+    ctx.fillText(fitText(ctx, dateLabel, right - x0), x0, 244);
+  }
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, 276);
+  ctx.lineTo(right, 276);
+  ctx.stroke();
+
+  const heroY = 300;
+  const heroH = 232;
+  ctx.fillStyle = P.soft;
+  roundRect(ctx, x0, heroY, right - x0, heroH, 28);
+  ctx.fill();
+  ctx.fillStyle = P.muted;
+  ctx.font = `600 24px ${FONT}`;
+  ctx.fillText("加权绩点", x0 + 40, heroY + 58);
+  ctx.fillStyle = P.pine;
+  ctx.font = `800 104px ${FONT}`;
+  ctx.fillText(data.gpa === null ? "—" : String(data.gpa), x0 + 40, heroY + 166);
+  ctx.fillStyle = P.muted;
+  ctx.font = `500 21px ${FONT}`;
+  ctx.fillText("按学分加权 · 仅统计有绩点课程", x0 + 40, heroY + 204);
+
+  const gx = x0 + 510;
+  const gw = (right - gx - 10) / 2;
+  const stats = [
+    ["总学分", data.credits],
+    ["课程门数", data.count],
+    ["未通过", data.failed],
+    ["已通过", data.passed],
+  ];
+  stats.forEach(([label, value], i) => {
+    const cx = gx + (i % 2) * gw;
+    const cy = heroY + 48 + Math.floor(i / 2) * 94;
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 22px ${FONT}`;
+    ctx.fillText(label, cx, cy);
+    ctx.fillStyle = label === "未通过" && Number(value) > 0 ? clay : P.ink;
+    ctx.font = `800 40px ${FONT}`;
+    ctx.fillText(String(value ?? "—"), cx, cy + 46);
+  });
+
+  if (hasDetails) {
+    ctx.fillStyle = P.ink;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText("课程明细", x0, 588);
+    ctx.fillStyle = P.muted;
+    ctx.font = `500 22px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.fillText(`共 ${data.count} 门 · 展示前 ${data.details.length} 门`, right, 588);
+    ctx.textAlign = "left";
+    let y = 606;
+    data.details.forEach((r) => {
+      ctx.fillStyle = P.ink;
+      ctx.font = `600 28px ${FONT}`;
+      ctx.fillText(fitText(ctx, r.name, 600), x0, y + 26);
+      ctx.textAlign = "right";
+      ctx.fillStyle = r.failed ? clay : P.pine;
+      ctx.font = `800 30px ${FONT}`;
+      ctx.fillText(fitText(ctx, r.score, 120), right, y + 26);
+      ctx.textAlign = "left";
+      const meta = [r.term, r.credit ? r.credit + " 学分" : "", r.gradePoint ? "绩点 " + r.gradePoint : ""]
+        .filter(Boolean)
+        .join(" · ");
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 21px ${FONT}`;
+      ctx.fillText(fitText(ctx, meta, right - x0 - 140), x0, y + 51);
+      ctx.strokeStyle = P.line;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y + 60);
+      ctx.lineTo(right, y + 60);
+      ctx.stroke();
+      y += 62;
+    });
+    if (data.truncated) {
+      ctx.fillStyle = P.muted;
+      ctx.font = `500 22px ${FONT}`;
+      ctx.fillText("仅展示前 " + data.details.length + " 门课程", x0, y + 22);
+    }
+  }
+
+  ctx.fillStyle = P.muted;
+  ctx.font = `500 24px ${FONT}`;
+  ctx.fillText("信大校园 · 非官方学生工具 · 数据仅保存在本机", x0, H - 40);
   return canvas;
 }
 

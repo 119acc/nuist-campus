@@ -154,8 +154,15 @@ export function summarizeScores(scores) {
     passed,
     failed,
     gpa: gpCredits ? round(weighted / gpCredits, 3) : null,
+    gpCredits: round(gpCredits),
     terms: termList,
   };
+}
+
+/** 需要重点关注/复盘的课程：未通过，或重修/补考/重考。 */
+export function isRiskScore(record) {
+  if (isFailedScore(record)) return true;
+  return /重修|补考|重考|重新学习/.test(String(record?.retake || ""));
 }
 
 function normalizeDate(v) {

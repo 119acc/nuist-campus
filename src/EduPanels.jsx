@@ -8,6 +8,7 @@ import {
   Check,
   Search,
   Download,
+  Share2,
 } from "lucide-react";
 import {
   eduQuery,
@@ -15,11 +16,14 @@ import {
   parseExamPayload,
   summarizeScores,
   isFailedScore,
+  isRiskScore,
   eduLogin,
   onEduLoginClosed,
   termCodeFor,
 } from "./edu-data.js";
 import { buildExamsIcs, saveTextFile, backupFileName } from "./backup.js";
+import { planTargetGpa, shortTermLabel } from "./gpa-plan.js";
+import { buildScoreCard, shareCardCanvas } from "./shareCard.js";
 import { courseTerms, id, stamp, md, wd, diff } from "./campus";
 import { when } from "./format.js";
 
@@ -61,8 +65,7 @@ function formatScoreTerm(term) {
 }
 
 function shortTerm(term) {
-  const m = /^(\d{4})-(\d{4})-([12])/.exec(String(term || ""));
-  return m ? m[1].slice(2) + (m[3] === "1" ? "秋" : "春") : "其他";
+  return shortTermLabel(term);
 }
 
 function scoreMeta(r) {
@@ -89,6 +92,10 @@ export function ScoresPanel({ ctx }) {
   const [reload, setReload] = useState(0);
   const [termFilter, setTermFilter] = useState("all");
   const [q, setQ] = useState("");
+  const [onlyRisk, setOnlyRisk] = useState(false);
+  const [targetGpa, setTargetGpa] = useState("3.8");
+  const [plannedCredits, setPlannedCredits] = useState("20");
+  const [shareDetails, setShareDetails] = useState(false);
   const summary = useMemo(() => summarizeScores(rows), [rows]);
 
   const kw = q.trim().toLowerCase();
@@ -98,15 +105,15 @@ export function ScoresPanel({ ctx }) {
         .filter((t) => termFilter === "all" || t.term === termFilter)
         .map((t) => ({
           ...t,
-          records: kw
-            ? t.records.filter((r) =>
-                [r.name, r.code, r.examType].join(" ").toLowerCase().includes(kw),
-              )
-            : t.records,
+          records: t.records.filter(
+            (r) =>
+              (!onlyRisk || isRiskScore(r)) &&
+              (!kw || [r.name, r.code, r.examType].join(" ").toLowerCase().includes(kw)),
+          ),
         }))
         .filter((t) => t.records.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [summary, termFilter, kw],
+    [summary, termFilter, kw, onlyRisk],
   );
   const trend = useMemo(
     () =>
@@ -115,6 +122,35 @@ export function ScoresPanel({ ctx }) {
         .reverse(),
     [summary],
   );
+  const plan = useMemo(
+    () =>
+      planTargetGpa({
+        currentGpa: summary.gpa,
+        earnedCredits: summary.gpCredits,
+        targetGpa,
+        plannedCredits,
+      }),
+    [summary, targetGpa, plannedCredits],
+  );
+
+  function shareSummary() {
+    try {
+      const canvas = buildScoreCard(summary, rows, {
+        includeDetails: shareDetails,
+        dateLabel: "信大校园 · 更新于 " + when(cache?.at || Date.now()),
+      });
+      const mode = shareCardCanvas(
+        canvas,
+        "信大校园-成绩摘要.png",
+        "信大校园 · 成绩摘要",
+      );
+      if (mode === "native") ctx.tip("已打开分享面板");
+      else if (mode === "download") ctx.tip("成绩摘要图已下载");
+      else ctx.tip("生成成绩摘要图失败");
+    } catch {
+      ctx.tip("生成成绩摘要图失败");
+    }
+  }
 
   // 成绩刷新后若当前筛选的学期已不存在，自动回到「全部」。
   useEffect(() => {
@@ -234,6 +270,59 @@ export function ScoresPanel({ ctx }) {
             </div>
           )}
 
+          <div className="card gpaPlanCard">
+            <div className="gpaPlanHead">
+              <b>目标绩点规划</b>
+              <small>
+                当前 {summary.gpa ?? "—"} · 已计入绩点学分 {summary.gpCredits ?? 0}
+              </small>
+            </div>
+            <div className="gpaPlanInputs">
+              <label>
+                目标绩点
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="5"
+                  step="0.05"
+                  value={targetGpa}
+                  onChange={(e) => setTargetGpa(e.target.value)}
+                />
+              </label>
+              <label>
+                本学期计划学分
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="1"
+                  value={plannedCredits}
+                  onChange={(e) => setPlannedCredits(e.target.value)}
+                />
+              </label>
+            </div>
+            <p className={"gpaPlanResult" + (plan.ok ? "" : " bad")}>{plan.message}</p>
+            <small className="gpaPlanNote">
+              规划结果按学分加权估算，仅供参考；实际绩点以教务成绩与学校规则为准。
+            </small>
+          </div>
+
+          <div className="eduShareRow">
+            <label className="roomToggle">
+              <input
+                type="checkbox"
+                checked={shareDetails}
+                onChange={(e) => setShareDetails(e.target.checked)}
+              />
+              分享图包含课程明细
+            </label>
+            <button className="soft eduShareBtn" onClick={shareSummary}>
+              <Share2 size={14} />
+              分享成绩摘要
+            </button>
+          </div>
+
           <div className="eduScoreTools">
             <label className="search grow">
               <Search size={17} />
@@ -244,6 +333,14 @@ export function ScoresPanel({ ctx }) {
                 aria-label="搜索成绩"
                 onChange={(e) => setQ(e.target.value)}
               />
+            </label>
+            <label className="roomToggle eduRiskToggle">
+              <input
+                type="checkbox"
+                checked={onlyRisk}
+                onChange={(e) => setOnlyRisk(e.target.checked)}
+              />
+              只看未通过 / 重修
             </label>
             <div className="chips eduTermChips" role="tablist" aria-label="按学期筛选成绩">
               <button
@@ -294,7 +391,11 @@ export function ScoresPanel({ ctx }) {
           {!filteredTerms.length && (
             <div className="card blank">
               <GraduationCap size={20} />
-              <span>没有匹配「{q.trim() || "该筛选"}」的成绩记录</span>
+              <span>
+                {onlyRisk
+                  ? "没有未通过或重修 / 补考的成绩记录"
+                  : `没有匹配「${q.trim() || "该筛选"}」的成绩记录`}
+              </span>
             </div>
           )}
         </>

@@ -18,46 +18,46 @@
     <shortcut
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutId="alerts"
-        android:shortcutLongLabel="@string/shortcut_alerts_long"
-        android:shortcutShortLabel="@string/shortcut_alerts">
+        android:shortcutId="empty"
+        android:shortcutLongLabel="@string/shortcut_empty_long"
+        android:shortcutShortLabel="@string/shortcut_empty">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="life.nuistcampus.app.MainActivity"
             android:targetPackage="life.nuistcampus.app">
             <extra
                 android:name="route"
-                android:value="panel:alerts" />
+                android:value="panel:empty" />
         </intent>
     </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutId="parcels"
-        android:shortcutLongLabel="@string/shortcut_parcels_long"
-        android:shortcutShortLabel="@string/shortcut_parcels">
+        android:shortcutId="scores"
+        android:shortcutLongLabel="@string/shortcut_scores_long"
+        android:shortcutShortLabel="@string/shortcut_scores">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="life.nuistcampus.app.MainActivity"
             android:targetPackage="life.nuistcampus.app">
             <extra
                 android:name="route"
-                android:value="panel:parcels" />
+                android:value="panel:scores" />
         </intent>
     </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutId="campus"
-        android:shortcutLongLabel="@string/shortcut_campus_long"
-        android:shortcutShortLabel="@string/shortcut_campus">
+        android:shortcutId="map"
+        android:shortcutLongLabel="@string/shortcut_map_long"
+        android:shortcutShortLabel="@string/shortcut_map">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="life.nuistcampus.app.MainActivity"
             android:targetPackage="life.nuistcampus.app">
             <extra
                 android:name="route"
-                android:value="tab:campus" />
+                android:value="link:map" />
         </intent>
     </shortcut>
 </shortcuts>

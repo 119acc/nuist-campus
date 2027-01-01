@@ -1,40 +1,30 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { DoorOpen, RefreshCw, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DoorOpen, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, Copy } from "lucide-react";
 import {
   eduQuery,
   parseClassroomBuildings,
   parseClassroomPayload,
-  isNonClassroomType,
-  roomIsFree,
-  roomFreeInGroup,
   onEduLoginClosed,
 } from "./edu-data.js";
 import { AuthBox } from "./EduPanels.jsx";
 import { add, dateKey, md, wd } from "./campus";
+import { pickDefaultGroup, filterClassrooms, formatClassroomText } from "./classroom-model.js";
+import { classroomCache } from "./classroom-cache.js";
 
-function minutesOf(hhmm) {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ""));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
+const PREF_BUILDING = "nuist.classroom.building";
+const PREF_REGULAR = "nuist.classroom.regularOnly";
 
-function defaultGroup(groups, date, today) {
-  if (!groups.length) return null;
-  if (date === today) {
-    const d = new Date();
-    const mins = d.getHours() * 60 + d.getMinutes();
-    const cur = groups.find((g) => {
-      const end = minutesOf(g.endTime);
-      return end === null || mins < end;
-    });
-    // 当天所有大节都已结束时，默认看最后一个大节而不是早上第一节。
-    return cur ? cur.start : groups[groups.length - 1].start;
+function readPref(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
-  return groups[0].start;
 }
-
-function typeRank(room) {
-  const t = room.type || "";
-  return !t || t.includes("教室") || t.includes("自习") ? 0 : 1;
+function writePref(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
 }
 
 /** 空教室查询：按教学楼、日期与大节查找空闲教室（教务 kxjas 只读接口，需登录教务）。 */
@@ -54,17 +44,52 @@ export function ClassroomsPanel({ ctx }) {
   const [reload, setReload] = useState(0);
   const [period, setPeriod] = useState(null);
   const [floor, setFloor] = useState("all");
-  const [regularOnly, setRegularOnly] = useState(true);
+  const [allDay, setAllDay] = useState(false);
+  const [cacheHit, setCacheHit] = useState(false);
+  const [regularOnly, setRegularOnly] = useState(() => {
+    const saved = readPref(PREF_REGULAR);
+    return saved === null ? true : saved === "1";
+  });
+  const skipCacheRef = useRef(false);
+
+  useEffect(() => {
+    writePref(PREF_REGULAR, regularOnly ? "1" : "0");
+  }, [regularOnly]);
+
+  useEffect(() => {
+    if (building) writePref(PREF_BUILDING, building);
+  }, [building]);
 
   async function loadBuildings() {
     setBLoading(true);
     setBError("");
+    if (bReload === 0) {
+      const cached = classroomCache.get("__buildings");
+      if (cached?.length) {
+        setBuildings(cached);
+        setAuth(false);
+        setBLoading(false);
+        const saved = readPref(PREF_BUILDING);
+        setBuilding((prev) => {
+          if (cached.some((b) => b.code === prev)) return prev;
+          if (saved && cached.some((b) => b.code === saved)) return saved;
+          return cached[0]?.code || "";
+        });
+        return;
+      }
+    }
     try {
       const raw = await eduQuery("classroomBuildings", "", 30000);
       const list = parseClassroomBuildings(raw);
+      if (list.length) classroomCache.set("__buildings", list);
       setBuildings(list);
       setAuth(false);
-      setBuilding((prev) => (list.some((b) => b.code === prev) ? prev : list[0]?.code || ""));
+      const saved = readPref(PREF_BUILDING);
+      setBuilding((prev) => {
+        if (list.some((b) => b.code === prev)) return prev;
+        if (saved && list.some((b) => b.code === saved)) return saved;
+        return list[0]?.code || "";
+      });
     } catch (e) {
       if (e.code === "AUTH") setAuth(true);
       setBError(e.message || "教学楼列表读取失败");
@@ -82,6 +107,7 @@ export function ClassroomsPanel({ ctx }) {
     () =>
       onEduLoginClosed((ok) => {
         if (ok) {
+          skipCacheRef.current = true;
           setBReload((n) => n + 1);
           setReload((n) => n + 1);
         }
@@ -92,18 +118,41 @@ export function ClassroomsPanel({ ctx }) {
   useEffect(() => {
     if (!building) return;
     let alive = true;
+    const key = date + "|" + building;
+    const apply = (data, hit) => {
+      setResult(data);
+      setCacheHit(hit);
+      setError("");
+      setErrorDetail("");
+      setFloor("all");
+      setPeriod(pickDefaultGroup(data.groups, date, dateKey(new Date()), new Date(ctx.now || Date.now())));
+    };
+    if (!skipCacheRef.current) {
+      const cached = classroomCache.get(key);
+      if (cached) {
+        setLoading(false);
+        setAuth(false);
+        apply(cached.value, true);
+        return () => {
+          alive = false;
+        };
+      }
+    }
+    skipCacheRef.current = false;
     setLoading(true);
     setError("");
     setErrorDetail("");
     setResult(null);
+    setCacheHit(false);
     setFloor("all");
-    eduQuery("classroomRooms", date + "|" + building, 60000)
+    eduQuery("classroomRooms", key, 60000)
       .then((raw) => {
         if (!alive) return;
         const data = parseClassroomPayload(raw);
-        setResult(data);
+        const at = Date.now();
+        classroomCache.set(key, { data, at });
         setAuth(false);
-        setPeriod(defaultGroup(data.groups, date, dateKey(new Date())));
+        apply(data, false);
       })
       .catch((e) => {
         if (!alive) return;
@@ -117,6 +166,7 @@ export function ClassroomsPanel({ ctx }) {
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, building, reload]);
 
   const group = useMemo(() => {
@@ -124,32 +174,66 @@ export function ClassroomsPanel({ ctx }) {
     return result.groups.find((g) => g.start === period) || result.groups[0];
   }, [result, period]);
 
+  const quickStart = useMemo(
+    () =>
+      result
+        ? pickDefaultGroup(result.groups, date, dateKey(new Date()), new Date(ctx.now || Date.now()))
+        : null,
+    [result, date, ctx.now],
+  );
+
   const floorOptions = useMemo(() => {
     const set = new Set((result?.rooms || []).map((r) => r.floor));
     return [...set].sort((a, b) => (a === 0 ? 999 : a) - (b === 0 ? 999 : b));
   }, [result]);
 
-  const visible = useMemo(() => {
-    if (!result || !group) return [];
-    const total = group.end - group.start + 1;
-    return result.rooms
-      .filter((r) => !regularOnly || !isNonClassroomType(r.type))
-      .filter((r) => floor === "all" || r.floor === floor)
-      .map((room) => ({ room, free: roomFreeInGroup(room, group), total }))
-      .filter((x) => x.free > 0)
-      .sort(
-        (a, b) =>
-          (b.free === b.total ? 1 : 0) - (a.free === a.total ? 1 : 0) ||
-          b.free - a.free ||
-          typeRank(a.room) - typeRank(b.room) ||
-          (a.room.floor === 0 ? 999 : a.room.floor) - (b.room.floor === 0 ? 999 : b.room.floor) ||
-          a.room.name.localeCompare(b.room.name, "zh"),
-      );
-  }, [result, group, regularOnly, floor]);
+  const visible = useMemo(
+    () =>
+      filterClassrooms(result?.rooms || [], {
+        group,
+        floor,
+        regularOnly,
+        allDay,
+      }),
+    [result, group, floor, regularOnly, allDay],
+  );
 
   const totalRooms = result?.rooms?.length || 0;
   const buildingName = buildings.find((b) => b.code === building)?.name || "";
   const groupTime = group ? `${group.startTime || "—"}–${group.endTime || "—"}` : "";
+
+  function refreshRooms() {
+    skipCacheRef.current = true;
+    setReload((n) => n + 1);
+    if (!buildings.length) setBReload((n) => n + 1);
+  }
+
+  function copyList() {
+    if (!visible.length || !group) {
+      ctx.tip("当前没有可复制的空教室");
+      return;
+    }
+    const text = formatClassroomText({
+      buildingName,
+      dateLabel: md(date) + " " + wd(date),
+      groupLabel: `第 ${group.start}-${group.end} 节 ${group.startTime || ""}-${group.endTime || ""}`,
+      items: visible,
+    });
+    try {
+      ctx.copy(text);
+    } catch {
+      ctx.tip("复制失败");
+    }
+  }
+
+  function emptyHint() {
+    if (!totalRooms) return "教务未返回该教学楼在此日期的教室数据，可换教学楼或日期重试";
+    if (allDay) return "当天没有全天空闲的教室，可关闭「仅看全天全空」或换一栋教学楼";
+    if (floor !== "all")
+      return `${floor === 0 ? "其他楼层" : floor + " 楼"}该时段没有空闲教室，可切换楼层或换一个大节`;
+    if (regularOnly) return "当前时段没有符合条件的空闲教室，可关闭「隐藏办公室 / 休息室」或换一个大节";
+    return "当前筛选下，该时段没有空闲教室，可换一个楼层、大节或教学楼试试";
+  }
 
   return (
     <>
@@ -163,16 +247,13 @@ export function ClassroomsPanel({ ctx }) {
             {loading
               ? "正在读取教室占用…"
               : result
-                ? `第 ${result.week} 周 ${wd(date)} · ${md(date)}`
+                ? `第 ${result.week} 周 ${wd(date)} · ${md(date)}${cacheHit ? " · 10 分钟内缓存" : ""}`
                 : "按教学楼、日期与大节查找空闲教室"}
           </small>
         </span>
         <button
           className="soft eduRefresh"
-          onClick={() => {
-            setReload((n) => n + 1);
-            if (!buildings.length) setBReload((n) => n + 1);
-          }}
+          onClick={refreshRooms}
           disabled={loading || bLoading}
           aria-label="刷新空教室"
         >
@@ -185,6 +266,7 @@ export function ClassroomsPanel({ ctx }) {
         <AuthBox
           ctx={ctx}
           onRetry={() => {
+            skipCacheRef.current = true;
             setBReload((n) => n + 1);
             setReload((n) => n + 1);
           }}
@@ -273,7 +355,22 @@ export function ClassroomsPanel({ ctx }) {
 
           {!loading && result && (
             <>
-              <div className="chips eduTermChips eduPeriodChips" role="tablist" aria-label="选择大节">
+              <div
+                className="chips eduTermChips eduPeriodChips"
+                role="tablist"
+                aria-label="选择大节"
+              >
+                {date === today && quickStart !== null && (
+                  <button
+                    role="tab"
+                    aria-selected={group?.start === quickStart}
+                    className={group?.start === quickStart ? "active" : ""}
+                    onClick={() => setPeriod(quickStart)}
+                  >
+                    现在/下一节
+                    <small>自动定位</small>
+                  </button>
+                )}
                 {result.groups.map((g) => (
                   <button
                     key={g.start}
@@ -293,13 +390,23 @@ export function ClassroomsPanel({ ctx }) {
               <div className="roomSummary">
                 <span className="grow">
                   <b>
-                    {buildingName} · {group ? `第 ${group.start}-${group.end} 节` : "—"}
+                    {buildingName} · 第 {group ? `${group.start}-${group.end}` : "—"} 节
+                    {allDay ? " · 全天全空" : ""}
                   </b>
                   <small>
                     {groupTime} · 全部 {totalRooms} 间
-                    {visible.length ? ` · 当前时段空闲 ${visible.length} 间` : ""}
+                    {visible.length ? ` · 符合 ${visible.length} 间` : ""}
                   </small>
                 </span>
+                <button
+                  className="soft roomCopyBtn"
+                  onClick={copyList}
+                  disabled={!visible.length}
+                  aria-label="复制空教室清单"
+                >
+                  <Copy size={14} />
+                  复制
+                </button>
               </div>
 
               <div className="roomFilters">
@@ -324,22 +431,33 @@ export function ClassroomsPanel({ ctx }) {
                     </button>
                   ))}
                 </div>
-                <label className="roomToggle">
-                  <input
-                    type="checkbox"
-                    checked={regularOnly}
-                    onChange={(e) => setRegularOnly(e.target.checked)}
-                  />
-                  隐藏办公室 / 休息室
-                </label>
+                <div className="roomToggleRow">
+                  <label className="roomToggle">
+                    <input
+                      type="checkbox"
+                      checked={regularOnly}
+                      onChange={(e) => setRegularOnly(e.target.checked)}
+                    />
+                    隐藏办公室 / 休息室
+                  </label>
+                  <label className="roomToggle">
+                    <input
+                      type="checkbox"
+                      checked={allDay}
+                      onChange={(e) => setAllDay(e.target.checked)}
+                    />
+                    仅看全天全空
+                  </label>
+                </div>
               </div>
 
               {visible.length > 0 ? (
-                visible.map(({ room, free, total }) => {
+                visible.map(({ room, free, total, allDayFree }) => {
                   const fully = free === total;
                   const busy = [];
-                  for (let p = group.start; p <= group.end; p++)
-                    if (!roomIsFree(room, p)) busy.push(p);
+                  for (let p = group.start; p <= group.end; p++) {
+                    if (room.occupancy[p - 1]?.length) busy.push(p);
+                  }
                   return (
                     <div className="card roomCard" key={room.name}>
                       <span className="grow">
@@ -354,7 +472,7 @@ export function ClassroomsPanel({ ctx }) {
                         )}
                       </span>
                       <em className={"roomBadge" + (fully ? " full" : "")}>
-                        {fully ? "该时段全空" : `空闲 ${free}/${total} 节`}
+                        {allDay && allDayFree ? "全天全空" : fully ? "该时段全空" : `空闲 ${free}/${total} 节`}
                       </em>
                     </div>
                   );
@@ -362,11 +480,7 @@ export function ClassroomsPanel({ ctx }) {
               ) : (
                 <div className="card blank">
                   <DoorOpen size={20} />
-                  <span>
-                    {totalRooms
-                      ? "当前筛选下，该时段没有空闲教室，可换一个楼层或大节试试"
-                      : "教务未返回该教学楼在此日期的教室数据，可换教学楼或日期重试"}
-                  </span>
+                  <span>{emptyHint()}</span>
                 </div>
               )}
             </>

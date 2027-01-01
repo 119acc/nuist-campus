@@ -66,6 +66,7 @@ import {
   parseBackup,
   backupSummary,
   buildIcs,
+  buildCalendarIcs,
   saveTextFile,
   backupFileName,
 } from "./backup";
@@ -1317,6 +1318,19 @@ export function BackupPanel({ ctx }) {
       tip(e.message);
     }
   }
+  function exportCalendarIcs() {
+    try {
+      const text = buildCalendarIcs(data.calendar);
+      const mode = saveTextFile(
+        backupFileName("calendar", "ics"),
+        "text/calendar",
+        text,
+      );
+      tip(mode === "native" ? "请选择保存位置" : "校历已导出");
+    } catch (e) {
+      tip(e.message);
+    }
+  }
   async function pick(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -1357,6 +1371,14 @@ export function BackupPanel({ ctx }) {
           <span className="grow">
             导出课表 .ics
             <small>导入系统日历或分享给同学</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+        <button className="line" onClick={exportCalendarIcs}>
+          <CalendarDays size={18} />
+          <span className="grow">
+            导出校历 .ics
+            <small>开学 / 结束周与节假日休课区间</small>
           </span>
           <ChevronRight size={16} />
         </button>

@@ -561,119 +561,8 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}
         Toast.makeText(this,"未找到可处理该链接的应用",0).show();
     }
-    private volatile long lastDownloadIdSeq=0;
     private void doDownload(String url,String contentDisposition,String mime,String preferredName){
-        Uri u=Uri.parse(url==null?"":url);
-        if(!isSafeWebUri(u)){Toast.makeText(this,"下载地址无效",0).show();return;}
-        String raw=(preferredName!=null&&!preferredName.trim().isEmpty())?preferredName:URLUtil.guessFileName(url,contentDisposition,mime);
-        String safe=raw.replaceAll("[\\\\/:*?\"<>|\\r\\n]","_").replaceAll("^\\.+","").trim();
-        if(safe.isEmpty())safe="campus-file";
-        if(safe.length()>110)safe=safe.substring(0,110);
-        String mimeGuess=mime;
-        if(mimeGuess==null||mimeGuess.isEmpty()){
-            mimeGuess=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                android.webkit.MimeTypeMap.getFileExtensionFromUrl(url==null?"":url).toLowerCase(Locale.ROOT));
-        }
-        final String finalName=safe;
-        final String finalMime=(mimeGuess!=null&&!mimeGuess.isEmpty())?mimeGuess:"application/octet-stream";
-        final String cookieHdr;
-        String ck=null;
-        try{ck=CookieManager.getInstance().getCookie(url);}catch(Exception ignored){}
-        cookieHdr=ck;
-        Toast.makeText(this,"开始下载「"+finalName+"」…",Toast.LENGTH_SHORT).show();
-        fetchPool.execute(()->{
-            try{
-                Uri savedUri=null;
-                String shownName=finalName;
-                if(Build.VERSION.SDK_INT>=29){
-                    android.content.ContentValues cv=new android.content.ContentValues();
-                    cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,finalName);
-                    cv.put(android.provider.MediaStore.Downloads.MIME_TYPE,finalMime);
-                    cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS);
-                    cv.put(android.provider.MediaStore.Downloads.IS_PENDING,1);
-                    savedUri=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
-                    if(savedUri==null)throw new IOException("无法创建下载文件");
-                    try{
-                        writeHttpToStream(url,cookieHdr,getContentResolver().openOutputStream(savedUri));
-                        cv.clear();cv.put(android.provider.MediaStore.Downloads.IS_PENDING,0);
-                        getContentResolver().update(savedUri,cv,null,null);
-                    }catch(Exception ex){
-                        getContentResolver().delete(savedUri,null,null);
-                        throw ex;
-                    }
-                }else{
-                    java.io.File dir=getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-                    if(dir==null)dir=getFilesDir();
-                    java.io.File outFile=new java.io.File(dir,finalName);
-                    try(java.io.FileOutputStream fos=new java.io.FileOutputStream(outFile)){writeHttpToStream(url,cookieHdr,fos);}
-                    try{android.media.MediaScannerConnection.scanFile(this,new String[]{outFile.getAbsolutePath()},new String[]{finalMime},null);}catch(Exception ignored){}
-                }
-                final Uri openUri=savedUri;
-                runOnUiThread(()->{
-                    Toast.makeText(this,"下载完成："+finalName+"（已保存到「下载」文件夹）",Toast.LENGTH_LONG).show();
-                    try{
-                        NotificationManager nm=getSystemService(NotificationManager.class);
-                        if(nm!=null&&nm.areNotificationsEnabled()){
-                            Intent view=new Intent(Intent.ACTION_VIEW,openUri).setDataAndType(openUri,finalMime)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
-                            PendingIntent pi=PendingIntent.getActivity(this,(int)(++lastDownloadIdSeq)+6000,view,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                            Notification n=new Notification.Builder(this,"campus")
-                                .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                                .setContentTitle("下载完成 · 信大校园")
-                                .setContentText(finalName+" · 点击查看")
-                                .setAutoCancel(true).setContentIntent(pi).build();
-                            nm.notify((int)(System.currentTimeMillis()%1000000)+20000,n);
-                        }
-                    }catch(Exception ignored){}
-                });
-            }catch(Exception e){
-                android.util.Log.w("CampusDownload","download failed: "+e.getMessage());
-                runOnUiThread(()->Toast.makeText(MainActivity.this,"下载失败（"+(e.getMessage()==null?"网络异常":e.getMessage())+"），可点工具栏「浏览器」打开下载",Toast.LENGTH_LONG).show());
-            }
-        });
-    }
-    private void writeHttpToStream(String url,String cookie,OutputStream out)throws IOException{
-        if(out==null)throw new IOException("输出流不可用");
-        java.net.HttpURLConnection c=null;
-        try{
-            String cur=url;
-            String originHost=Uri.parse(url==null?"":url).getHost();
-            String referer=siteCurrentUrl;
-            String refererHost=referer==null?null:Uri.parse(referer).getHost();
-            for(int hop=0;hop<5;hop++){
-                java.net.URL u=new java.net.URL(cur);
-                c=(java.net.HttpURLConnection)u.openConnection();
-                c.setConnectTimeout(12000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);
-                c.setRequestProperty("User-Agent",WebSettings.getDefaultUserAgent(this));
-                // 仅在同域请求时携带 Cookie / Referer，避免跟随跨域重定向时泄露校内会话。
-                if(cookie!=null&&!cookie.isEmpty()&&originHost!=null&&originHost.equalsIgnoreCase(u.getHost()))
-                    c.setRequestProperty("Cookie",cookie);
-                if(referer!=null&&referer.startsWith("http")&&refererHost!=null&&refererHost.equalsIgnoreCase(u.getHost()))
-                    c.setRequestProperty("Referer",referer);
-                int code=c.getResponseCode();
-                if(code>=300&&code<400){
-                    String loc=c.getHeaderField("Location");
-                    c.disconnect();c=null;
-                    if(loc==null)throw new IOException("重定向地址为空");
-                    cur=new java.net.URL(u,loc).toString();
-                    Uri check=Uri.parse(cur);
-                    if(!isSafeWebUri(check))throw new IOException("不安全的重定向地址");
-                    continue;
-                }
-                if(code<200||code>=300)throw new IOException("HTTP "+code);
-                try(java.io.InputStream in=c.getInputStream()){
-                    byte[] buf=new byte[16384];long total=0;int n;
-                    while((n=in.read(buf))!=-1){
-                        total+=n;
-                        if(total>50L*1024L*1024L)throw new IOException("文件超过 50MB 上限");
-                        out.write(buf,0,n);
-                    }
-                    out.flush();
-                }
-                return;
-            }
-            throw new IOException("重定向次数过多");
-        }finally{if(c!=null)c.disconnect();}
+        WebDownloads.start(this,url,contentDisposition,mime,preferredName,siteCurrentUrl);
     }
     private void readSchool(){
         if(reader!=null)return;
@@ -725,7 +614,7 @@ public class MainActivity extends Activity {
         if(intent==null)return;
         String route=intent.getStringExtra("route");
         if(route==null||route.length()>300)return;
-        if(route.startsWith("schedule:")||route.startsWith("panel:")||route.startsWith("parcel:")||route.startsWith("notice:")||route.startsWith("tab:")){
+        if(route.startsWith("schedule:")||route.startsWith("panel:")||route.startsWith("parcel:")||route.startsWith("notice:")||route.startsWith("tab:")||route.equals("link:map")){
             pendingRoute.set(route);
             intent.removeExtra("route");
         }
@@ -748,6 +637,15 @@ public class MainActivity extends Activity {
                 PersistableBundle flags=new PersistableBundle();
                 flags.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(flags);
+                getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+                return true;
+            }catch(Exception e){return false;}
+        }
+        /** 通用文本复制（空教室清单等），WebView 内 navigator.clipboard 不可用时兜底。 */
+        @JavascriptInterface public boolean copyText(String text){
+            if(text==null||text.trim().isEmpty()||text.length()>20000)return false;
+            try{
+                ClipData clip=ClipData.newPlainText("信大校园",text);
                 getSystemService(ClipboardManager.class).setPrimaryClip(clip);
                 return true;
             }catch(Exception e){return false;}

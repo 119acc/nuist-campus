@@ -1,5 +1,6 @@
 // 本地备份与课表导出：生成/校验 JSON 备份，导出标准 ICS 日历。
-import { sanitizeCourse, schedule, uniqueCourseCount } from "./campus.js";
+import { sanitizeCourse, schedule, uniqueCourseCount, add } from "./campus.js";
+import { restRanges } from "./api-model.js";
 import { APP_VERSION } from "./version.js";
 
 export const BACKUP_APP = "nuist-campus";
@@ -273,6 +274,71 @@ export function buildExamsIcs(rows, now = new Date()) {
   return lines.join("\r\n") + "\r\n";
 }
 
+function icsDate(date) {
+  return String(date || "").replace(/-/g, "");
+}
+
+/** 把校历导出为 ICS：学期开学/结束（整日事件）与节假日/寒暑假休课区间。 */
+export function buildCalendarIcs(calendar, now = new Date()) {
+  const terms = (Array.isArray(calendar?.terms) ? calendar.terms : []).filter((d) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(String(d || "")),
+  );
+  const counts = Array.isArray(calendar?.counts) ? calendar.counts : [];
+  const ranges = restRanges(calendar).filter(
+    (r) => /^\d{4}-\d{2}-\d{2}$/.test(r.start) && /^\d{4}-\d{2}-\d{2}$/.test(r.end),
+  );
+  if (!terms.length && !ranges.length) throw Error("校历尚未同步，无法导出校历");
+  if (terms.length + ranges.length > 400) throw Error("校历条目过多，无法一次性导出");
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const names = ["第一学期", "第二学期", "第三学期", "第四学期"];
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//NUIST Campus//Calendar//ZH",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsEscape("信大校园校历"),
+  ];
+  terms.forEach((start, i) => {
+    const label = names[i] || "第" + (i + 1) + "学期";
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:term-" + i + "-start@nuistcampus",
+      "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + icsDate(start),
+      "DTEND;VALUE=DATE:" + icsDate(add(start, 1)),
+      "SUMMARY:" + icsEscape(label + " 开学"),
+      "END:VEVENT",
+    );
+    const weeks = Number(counts[i]) || 0;
+    if (weeks > 0) {
+      const end = add(start, weeks * 7 - 1);
+      lines.push(
+        "BEGIN:VEVENT",
+        "UID:term-" + i + "-end@nuistcampus",
+        "DTSTAMP:" + stamp,
+        "DTSTART;VALUE=DATE:" + icsDate(end),
+        "DTEND;VALUE=DATE:" + icsDate(add(end, 1)),
+        "SUMMARY:" + icsEscape(label + " 结束（共 " + weeks + " 周）"),
+        "END:VEVENT",
+      );
+    }
+  });
+  ranges.forEach((r, i) => {
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:rest-" + r.start + "-" + i + "@nuistcampus",
+      "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + icsDate(r.start),
+      "DTEND;VALUE=DATE:" + icsDate(add(r.end, 1)),
+      "SUMMARY:" + icsEscape("休课 · " + r.name),
+      "END:VEVENT",
+    );
+  });
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
 export function saveTextFile(name, mime, content) {
   if (typeof window !== "undefined" && window.Connect?.saveTextFile) {
     window.Connect.saveTextFile(name, mime, content);
@@ -296,6 +362,8 @@ export function backupFileName(kind, ext, now = new Date()) {
       ? "信大校园课表-"
       : kind === "exams"
         ? "信大校园考试-"
-        : "信大校园备份-";
+        : kind === "calendar"
+          ? "信大校园校历-"
+          : "信大校园备份-";
   return prefix + dateStamp(now) + "." + ext;
 }

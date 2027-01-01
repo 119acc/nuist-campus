@@ -316,6 +316,12 @@ function App({ seed }) {
   }
   async function copy(value) {
     try {
+      if (window.Connect?.copyText?.(String(value ?? ""))) {
+        tip("已复制");
+        return;
+      }
+    } catch {}
+    try {
       await navigator.clipboard.writeText(value);
       tip("已复制");
     } catch {
@@ -438,10 +444,18 @@ function App({ seed }) {
     }
     if (route.startsWith("panel:")) {
       const kind = route.slice(6);
-      if (kind === "parcels" || kind === "alerts") {
+      if (
+        ["parcels", "alerts", "empty", "scores", "exams", "places", "backup", "settings"].includes(
+          kind,
+        )
+      ) {
         push([{ kind }]);
         return;
       }
+    }
+    if (route === "link:map") {
+      openOfficial("https://map.nuist.edu.cn/", "校园地图", "map");
+      return;
     }
     if (route.startsWith("parcel:")) {
       const pid = decodeURIComponent(route.slice(7));

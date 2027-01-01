@@ -20,7 +20,7 @@ node serve.mjs
 
 ## Android
 
-当前版本：`1.8.1`（versionCode 21），包名 `life.nuistcampus.app`，应用名「信大校园」。
+当前版本：`1.9.1`（versionCode 23），包名 `life.nuistcampus.app`，应用名「信大校园」。
 
 ### Android 15/16 系统 UI 适配
 
