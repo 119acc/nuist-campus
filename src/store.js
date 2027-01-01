@@ -19,8 +19,15 @@ export function normalizeLoaded(parsed) {
     "savedNotices",
     "readNotices",
     "watchKeywords",
+    "favoriteBuildings",
+    "favoritePlaces",
   ]) {
     if (!Array.isArray(data[k])) data[k] = [];
+  }
+  for (const k of ["favoriteBuildings", "favoritePlaces"]) {
+    data[k] = [
+      ...new Set(data[k].filter((x) => typeof x === "string" && x && x.length <= 80)),
+    ].slice(0, 20);
   }
   data.courses = data.courses.map(sanitizeCourse).filter(Boolean);
   data.parcels = data.parcels.filter((p) => p && typeof p === "object" && p.id != null);

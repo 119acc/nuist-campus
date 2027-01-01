@@ -44,6 +44,8 @@ export function makeBackup(data, now = new Date()) {
       onboarded: !!data.onboarded,
       watchCheck: !!data.watchCheck,
       calendar: data.calendar || null,
+      favoriteBuildings: data.favoriteBuildings || [],
+      favoritePlaces: data.favoritePlaces || [],
     },
   };
 }
@@ -140,6 +142,14 @@ export function parseBackup(text) {
         ),
       ].slice(0, 8)
     : [];
+  const favoriteList = (value) =>
+    Array.isArray(value)
+      ? [
+          ...new Set(
+            value.filter((x) => typeof x === "string" && x && x.length <= 80),
+          ),
+        ].slice(0, 20)
+      : [];
   const lastImport =
     src.lastImport && typeof src.lastImport === "object"
       ? {
@@ -172,6 +182,8 @@ export function parseBackup(text) {
     eduScores: null,
     eduExams: null,
     noticeCache: {},
+    favoriteBuildings: favoriteList(src.favoriteBuildings),
+    favoritePlaces: favoriteList(src.favoritePlaces),
   };
   if (src.calendar && typeof src.calendar === "object")
     restored.calendar = src.calendar;
@@ -364,6 +376,10 @@ export function backupFileName(kind, ext, now = new Date()) {
         ? "信大校园考试-"
         : kind === "calendar"
           ? "信大校园校历-"
-          : "信大校园备份-";
+          : kind === "scores"
+            ? "信大校园成绩-"
+            : kind === "secure"
+              ? "信大校园加密备份-"
+              : "信大校园备份-";
   return prefix + dateStamp(now) + "." + ext;
 }

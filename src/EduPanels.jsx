@@ -17,6 +17,7 @@ import {
   summarizeScores,
   isFailedScore,
   isRiskScore,
+  buildScoresCsv,
   eduLogin,
   onEduLoginClosed,
   termCodeFor,
@@ -149,6 +150,21 @@ export function ScoresPanel({ ctx }) {
       else ctx.tip("生成成绩摘要图失败");
     } catch {
       ctx.tip("生成成绩摘要图失败");
+    }
+  }
+
+  function exportScoresCsv() {
+    try {
+      const csv = buildScoresCsv(rows);
+      const mode = saveTextFile(
+        backupFileName("scores", "csv"),
+        "text/csv",
+        csv,
+      );
+      if (mode === "native") ctx.tip("请选择保存位置");
+      else ctx.tip("成绩 CSV 已下载");
+    } catch (e) {
+      ctx.tip(e.message || "导出成绩失败");
     }
   }
 
@@ -315,12 +331,18 @@ export function ScoresPanel({ ctx }) {
                 checked={shareDetails}
                 onChange={(e) => setShareDetails(e.target.checked)}
               />
-              分享图包含课程明细
+              分享图中包含课程明细
             </label>
-            <button className="soft eduShareBtn" onClick={shareSummary}>
-              <Share2 size={14} />
-              分享成绩摘要
-            </button>
+            <div className="eduShareBtns">
+              <button className="soft eduShareBtn" onClick={shareSummary}>
+                <Share2 size={14} />
+                分享成绩摘要
+              </button>
+              <button className="soft eduShareBtn" onClick={exportScoresCsv}>
+                <Download size={14} />
+                导出 CSV
+              </button>
+            </div>
           </div>
 
           <div className="eduScoreTools">

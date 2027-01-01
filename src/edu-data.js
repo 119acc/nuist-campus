@@ -165,6 +165,51 @@ export function isRiskScore(record) {
   return /重修|补考|重考|重新学习/.test(String(record?.retake || ""));
 }
 
+function csvCell(value) {
+  const s = String(value ?? "");
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+/** 成绩导出 CSV（带 UTF-8 BOM，方便 Excel / WPS 直接打开）。 */
+export function buildScoresCsv(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) throw Error("当前没有可导出的成绩");
+  const head = [
+    "学期",
+    "课程名称",
+    "课程代码",
+    "成绩",
+    "学分",
+    "绩点",
+    "平时分",
+    "期末分",
+    "考试类型",
+    "修读类型",
+    "是否通过",
+  ];
+  const lines = [head.map(csvCell).join(",")];
+  for (const r of list) {
+    lines.push(
+      [
+        r.term,
+        r.name,
+        r.code,
+        r.score,
+        r.credit,
+        r.gradePoint,
+        r.usualScore,
+        r.finalScore,
+        r.examType,
+        r.retake,
+        isFailedScore(r) ? "未通过" : "通过",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return "\ufeff" + lines.join("\r\n") + "\r\n";
+}
+
 function normalizeDate(v) {
   const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(String(v || "").trim());
   if (!m) return "";

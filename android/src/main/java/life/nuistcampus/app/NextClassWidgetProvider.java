@@ -25,6 +25,7 @@ public class NextClassWidgetProvider extends AppWidgetProvider {
             .apply();
         refresh(c);
         TodayScheduleWidgetProvider.refresh(c);
+        ExamWidgetProvider.refresh(c);
         scheduleNext(c);
     }
 
@@ -94,7 +95,10 @@ public class NextClassWidgetProvider extends AppWidgetProvider {
             ? null : mgr.getAppWidgetIds(new ComponentName(c, NextClassWidgetProvider.class));
         int[] b = mgr == null
             ? null : mgr.getAppWidgetIds(new ComponentName(c, TodayScheduleWidgetProvider.class));
-        boolean hasWidgets = (a != null && a.length > 0) || (b != null && b.length > 0);
+        int[] ex = mgr == null
+            ? null : mgr.getAppWidgetIds(new ComponentName(c, ExamWidgetProvider.class));
+        boolean hasWidgets =
+            (a != null && a.length > 0) || (b != null && b.length > 0) || (ex != null && ex.length > 0);
         if (next <= 0 || !hasWidgets) {
             try {
                 am.cancel(pi);
@@ -174,6 +178,7 @@ public class NextClassWidgetProvider extends AppWidgetProvider {
             || Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) {
             refresh(c);
             TodayScheduleWidgetProvider.refresh(c);
+            ExamWidgetProvider.refresh(c);
             scheduleNext(c);
         }
     }

@@ -7,6 +7,7 @@ import { activeTerm, calendarStale, skipRestDays } from "./api-model";
 import { load, save } from "./store";
 import { id, schedule, termFor, dateKey, md, wd, add } from "./campus";
 import { buildWidgetTimeline } from "./widget-timeline.js";
+import { buildExamWidgetPayload } from "./exam-widget.js";
 import { reminders, alarmWindow, hasDue, overdueAlarms, permission, alertNow } from "./reminders";
 import { lifeApps, launchLifeApp, installedLifePackages } from "./adapters";
 import { fetchNotices } from "./official";
@@ -75,6 +76,7 @@ function App({ seed }) {
     last = useRef(Date.now()),
     lastAlarms = useRef(""),
     lastWidget = useRef(""),
+    lastExamWidget = useRef(""),
     lastShortcut = useRef(""),
     calendarFetch = useRef(null),
     lastBarsMode = useRef(""),
@@ -610,6 +612,17 @@ function App({ seed }) {
       bridge.updateWidget(payload);
     } catch {}
   }, [classes, data.courses, today]);
+  // 考试倒计时小组件：推送未来考试摘要，原生按当前日期计算倒计时并在跨天时刷新。
+  useEffect(() => {
+    const bridge = window.Connect;
+    if (!bridge?.updateExamWidget) return;
+    const payload = buildExamWidgetPayload(data.eduExams, Date.now());
+    if (payload === lastExamWidget.current) return;
+    lastExamWidget.current = payload;
+    try {
+      bridge.updateExamWidget(payload);
+    } catch {}
+  }, [data.eduExams, today]);
   // 动态快捷方式：长按图标直接进课表（随当前时间更新标签）。
   useEffect(() => {
     const bridge = window.Connect;

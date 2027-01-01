@@ -20,6 +20,7 @@ import {
   CalendarPlus,
   History,
   Bell,
+  Lock,
 } from "lucide-react";
 import {
   id,
@@ -71,6 +72,7 @@ import {
   backupFileName,
 } from "./backup";
 import { APP_VERSION } from "./version";
+import { encryptBackup, decryptBackup, isEncryptedBackup } from "./encrypted-backup.js";
 function record(entries) {
   const result = Object.create(null);
   for (const [name, value] of entries) result[name] = value;
@@ -1292,6 +1294,15 @@ export function BackupPanel({ ctx }) {
   const { data, finish, tip } = ctx;
   const [pending, setPending] = useState(null);
   const [error, setError] = useState("");
+  const [encOpen, setEncOpen] = useState(false);
+  const [pass1, setPass1] = useState("");
+  const [pass2, setPass2] = useState("");
+  const [encBusy, setEncBusy] = useState(false);
+  const [encError, setEncError] = useState("");
+  const [encFile, setEncFile] = useState("");
+  const [restorePass, setRestorePass] = useState("");
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
   function exportJson() {
     try {
       const payload = makeBackup(data);
@@ -1331,15 +1342,70 @@ export function BackupPanel({ ctx }) {
       tip(e.message);
     }
   }
+  async function exportSecure() {
+    setEncError("");
+    if (pass1.length < 6) {
+      setEncError("口令至少 6 位");
+      return;
+    }
+    if (pass1 !== pass2) {
+      setEncError("两次输入的口令不一致");
+      return;
+    }
+    setEncBusy(true);
+    try {
+      const text = await encryptBackup(data, pass1);
+      const mode = saveTextFile(
+        backupFileName("secure", "json"),
+        "application/json",
+        text,
+      );
+      tip(mode === "native" ? "请选择保存位置" : "加密备份已下载");
+      setPass1("");
+      setPass2("");
+      setEncOpen(false);
+    } catch (e) {
+      setEncError(e.message || "加密失败");
+    } finally {
+      setEncBusy(false);
+    }
+  }
+  async function decryptPending() {
+    setRestoreError("");
+    if (!restorePass) {
+      setRestoreError("请输入备份口令");
+      return;
+    }
+    setRestoreBusy(true);
+    try {
+      const restored = await decryptBackup(encFile, restorePass);
+      setPending(restored);
+      setEncFile("");
+      setRestorePass("");
+      tip("解密成功，请确认恢复");
+    } catch (e) {
+      setRestoreError(e.message || "解密失败");
+    } finally {
+      setRestoreBusy(false);
+    }
+  }
   async function pick(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setError("");
     setPending(null);
+    setEncFile("");
+    setRestoreError("");
     try {
       if (file.size > 2_000_000) throw Error("备份文件过大");
-      const restored = parseBackup(await file.text());
+      const text = await file.text();
+      if (isEncryptedBackup(text)) {
+        setEncFile(text);
+        setRestorePass("");
+        return;
+      }
+      const restored = parseBackup(text);
       setPending(restored);
     } catch (err) {
       setError(err.message || "读取备份失败");
@@ -1347,25 +1413,87 @@ export function BackupPanel({ ctx }) {
   }
   function restore() {
     if (!pending) return;
-    ctx.confirm("恢复备份会覆盖当前课表、快递、提醒、通知收藏和偏好设置，确定继续？", () =>
-      finish(pending, "备份已恢复"),
+    const hasEdu = !!(pending.eduScores || pending.eduExams);
+    ctx.confirm(
+      hasEdu
+        ? "恢复加密备份会覆盖当前课表、快递、提醒、通知收藏、偏好，以及本机成绩与考试缓存，确定继续？"
+        : "恢复备份会覆盖当前课表、快递、提醒、通知收藏和偏好设置，确定继续？",
+      () => finish(pending, "备份已恢复"),
     );
   }
   const stats = pending ? backupSummary(pending) : null;
   return (
     <>
       <p>
-        备份文件保存在你选择的位置，不经过网络；文件未加密，请妥善保管。
+        普通 JSON 备份不含成绩与考试缓存；加密备份可额外保存成绩与考试，并用口令加密。所有备份只保存在你选择的位置，不经过网络；请妥善保管文件与口令。
       </p>
       <div className="card backupCard">
         <button className="line" onClick={exportJson}>
           <Save size={18} />
           <span className="grow">
             导出 JSON 备份
-            <small>课表、快递、提醒、收藏与偏好</small>
+            <small>课表、快递、提醒、收藏与偏好（不含成绩）</small>
           </span>
           <ChevronRight size={16} />
         </button>
+        <button
+          className="line"
+          onClick={() => {
+            setEncOpen((v) => !v);
+            setEncError("");
+          }}
+        >
+          <Lock size={18} />
+          <span className="grow">
+            导出加密备份
+            <small>可选包含成绩与考试缓存 · 口令加密</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+        {encOpen && (
+          <div className="secureBox">
+            <p>
+              设置至少 6 位口令（PBKDF2 + AES-GCM 加密）。口令不会上传或保存，遗忘后无法恢复备份。
+            </p>
+            <input
+              type="password"
+              value={pass1}
+              maxLength={64}
+              autoComplete="new-password"
+              placeholder="输入备份口令（至少 6 位）"
+              aria-label="备份口令"
+              onChange={(e) => setPass1(e.target.value)}
+            />
+            <input
+              type="password"
+              value={pass2}
+              maxLength={64}
+              autoComplete="new-password"
+              placeholder="再次输入口令"
+              aria-label="确认备份口令"
+              onChange={(e) => setPass2(e.target.value)}
+            />
+            {encError && (
+              <p className="error" role="alert">
+                {encError}
+              </p>
+            )}
+            <div className="row">
+              <button className="primary grow" onClick={exportSecure} disabled={encBusy}>
+                {encBusy ? "加密中…" : "生成并保存"}
+              </button>
+              <button
+                className="soft grow"
+                onClick={() => {
+                  setEncOpen(false);
+                  setEncError("");
+                }}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        )}
         <button className="line" onClick={exportIcs}>
           <CalendarPlus size={18} />
           <span className="grow">
@@ -1401,6 +1529,48 @@ export function BackupPanel({ ctx }) {
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+      {encFile && !pending && (
+        <div className="card backupPreview secureBox">
+          <div className="previewTop">
+            <span className="tile school">
+              <Lock size={20} />
+            </span>
+            <span className="grow">
+              <b>识别到加密备份</b>
+              <small>请输入导出时设置的口令解密并预览</small>
+            </span>
+          </div>
+          <input
+            type="password"
+            value={restorePass}
+            maxLength={64}
+            autoComplete="current-password"
+            placeholder="输入备份口令"
+            aria-label="备份口令"
+            onChange={(e) => setRestorePass(e.target.value)}
+          />
+          {restoreError && (
+            <p className="error" role="alert">
+              {restoreError}
+            </p>
+          )}
+          <div className="row">
+            <button className="primary grow" onClick={decryptPending} disabled={restoreBusy}>
+              {restoreBusy ? "解密中…" : "解密并预览"}
+            </button>
+            <button
+              className="soft grow"
+              onClick={() => {
+                setEncFile("");
+                setRestoreError("");
+                setRestorePass("");
+              }}
+            >
+              取消
+            </button>
+          </div>
+        </div>
       )}
       {pending && stats && (
         <div className="card backupPreview">

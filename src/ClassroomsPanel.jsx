@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DoorOpen, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, Copy } from "lucide-react";
+import { DoorOpen, RefreshCw, ChevronLeft, ChevronRight, CalendarDays, Copy, Star } from "lucide-react";
 import {
   eduQuery,
   parseClassroomBuildings,
@@ -10,6 +10,7 @@ import { AuthBox } from "./EduPanels.jsx";
 import { add, dateKey, md, wd } from "./campus";
 import { pickDefaultGroup, filterClassrooms, formatClassroomText } from "./classroom-model.js";
 import { classroomCache } from "./classroom-cache.js";
+import { toggleFavorite, sortFavoritesFirst } from "./favorites.js";
 
 const PREF_BUILDING = "nuist.classroom.building";
 const PREF_REGULAR = "nuist.classroom.regularOnly";
@@ -187,6 +188,19 @@ export function ClassroomsPanel({ ctx }) {
     return [...set].sort((a, b) => (a === 0 ? 999 : a) - (b === 0 ? 999 : b));
   }, [result]);
 
+  const favBuildings = useMemo(
+    () => (Array.isArray(ctx.data.favoriteBuildings) ? ctx.data.favoriteBuildings : []),
+    [ctx.data.favoriteBuildings],
+  );
+  const sortedBuildings = useMemo(
+    () => sortFavoritesFirst(buildings, favBuildings, (b) => b.code),
+    [buildings, favBuildings],
+  );
+  function toggleBuildingFav(code) {
+    ctx.update({ favoriteBuildings: toggleFavorite(favBuildings, code) });
+    ctx.tip(favBuildings.includes(code) ? "已取消收藏教学楼" : "已收藏，下次排在前面");
+  }
+
   const visible = useMemo(
     () =>
       filterClassrooms(result?.rooms || [], {
@@ -324,18 +338,33 @@ export function ClassroomsPanel({ ctx }) {
                 </button>
               )}
             </div>
-            <div className="chips eduTermChips" role="tablist" aria-label="选择教学楼">
-              {buildings.map((b) => (
-                <button
-                  key={b.code}
-                  role="tab"
-                  aria-selected={building === b.code}
-                  className={building === b.code ? "active" : ""}
-                  onClick={() => setBuilding(b.code)}
-                >
-                  {b.name}
-                </button>
-              ))}
+            <div className="chips eduTermChips buildingChips" role="tablist" aria-label="选择教学楼">
+              {sortedBuildings.map((b) => {
+                const fav = favBuildings.includes(b.code);
+                return (
+                  <span
+                    key={b.code}
+                    className={"buildingChip" + (building === b.code ? " active" : "")}
+                  >
+                    <button
+                      role="tab"
+                      aria-selected={building === b.code}
+                      className="buildingName"
+                      onClick={() => setBuilding(b.code)}
+                    >
+                      {b.name}
+                    </button>
+                    <button
+                      className={"buildingStar" + (fav ? " fav" : "")}
+                      aria-label={(fav ? "取消收藏教学楼 " : "收藏教学楼 ") + b.name}
+                      aria-pressed={fav}
+                      onClick={() => toggleBuildingFav(b.code)}
+                    >
+                      <Star size={12} fill={fav ? "currentColor" : "none"} />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           </div>
 

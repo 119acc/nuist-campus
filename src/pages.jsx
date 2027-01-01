@@ -44,6 +44,7 @@ import {
   DoorOpen,
   MapPin,
   RefreshCw,
+  Lock,
 } from "lucide-react";
 import {
   campus,
@@ -815,6 +816,49 @@ export function SettingsPanel({ ctx }) {
   });
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
+  const lockBridge = typeof window !== "undefined" ? window.Connect : null;
+  const canLock = !!(lockBridge && lockBridge.setAppLock);
+  const [lockEnabled, setLockEnabled] = useState(false);
+  const [lockAvailable, setLockAvailable] = useState(true);
+  useEffect(() => {
+    if (!canLock) {
+      setLockAvailable(false);
+      return;
+    }
+    const refreshLock = () => {
+      try {
+        setLockEnabled(!!lockBridge.appLockEnabled?.());
+        setLockAvailable(!!lockBridge.appLockAvailable?.());
+      } catch {}
+    };
+    refreshLock();
+    document.addEventListener("visibilitychange", refreshLock);
+    return () => document.removeEventListener("visibilitychange", refreshLock);
+  }, []);
+  function toggleAppLock(e) {
+    const want = e.target.checked;
+    if (!canLock) {
+      tip("仅 Android 版支持应用锁");
+      return;
+    }
+    if (want && !lockAvailable) {
+      tip("请先在系统设置中设置锁屏密码或指纹");
+      return;
+    }
+    try {
+      const ok = lockBridge.setAppLock(want);
+      if (!ok) {
+        e.target.checked = false;
+        tip("开启失败，请确认系统已设置锁屏密码或指纹");
+        return;
+      }
+      setLockEnabled(want);
+      tip(want ? "已开启应用锁" : "已关闭应用锁");
+    } catch {
+      e.target.checked = false;
+      tip("设置应用锁失败");
+    }
+  }
   function openReleaseUrl(url) {
     try {
       if (window.Connect?.openSite && window.Connect.openSite(url, "检查更新")) return;
@@ -949,6 +993,52 @@ export function SettingsPanel({ ctx }) {
               </small>
             </span>
             {!exactAllowed && <ChevronRight size={16} />}
+          </button>
+        )}
+      </div>
+
+      <Head>隐私与安全</Head>
+      <div className="card settings">
+        <label className="line">
+          <Lock size={18} />
+          <span className="grow">
+            应用锁
+            <small>
+              {!canLock
+                ? "仅 Android 版支持"
+                : !lockAvailable
+                  ? "请先在系统设置中设置锁屏密码或指纹"
+                  : lockEnabled
+                    ? "已开启 · 冷启动或离开超过 30 秒后需验证"
+                    : "使用系统指纹 / 锁屏密码保护课表与成绩"}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            className="lockSwitch"
+            checked={lockEnabled}
+            disabled={!canLock}
+            onChange={toggleAppLock}
+            aria-label="应用锁"
+          />
+        </label>
+        {canLock && lockEnabled && (
+          <button
+            className="line"
+            onClick={() => {
+              try {
+                lockBridge.lockAppNow?.();
+              } catch {
+                tip("无法立即锁定");
+              }
+            }}
+          >
+            <ShieldCheck size={18} />
+            <span className="grow">
+              立即锁定
+              <small>立刻验证应用锁是否正常工作</small>
+            </span>
+            <ChevronRight size={16} />
           </button>
         )}
       </div>

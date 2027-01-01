@@ -47,7 +47,9 @@ public class MainActivity extends Activity {
         }
     }
     private WebView reader;
-    private boolean barsDark=false;
+    boolean barsDark=false;
+    private AppLock appLock;
+    private boolean firstStart=true;
     private final java.util.concurrent.atomic.AtomicReference<String> pendingRoute=new java.util.concurrent.atomic.AtomicReference<>("");
     private android.widget.TextView siteTitleView,siteSubView,siteErrorText;
     private android.widget.ProgressBar siteProgress;
@@ -81,7 +83,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("if(window.schoolCalendar)window.schoolCalendar("+raw+")",null);
     }
     // 教务一键导入：独立 eduWeb 覆盖窗口，复用拾光原版脚本与 glass-timetable 的 SHIM_JS/NativeBridge 契约。
-    private android.widget.FrameLayout container;
+    android.widget.FrameLayout container;
     private WebView eduWeb;
     private boolean eduLoginOnly=false;
     private final SgBridge sgBridge=new SgBridge();
@@ -688,6 +690,17 @@ public class MainActivity extends Activity {
                 NextClassWidgetProvider.push(MainActivity.this,o.toString());
             }catch(Exception ignored){}
         }
+        @JavascriptInterface public void updateExamWidget(String json){
+            if(json==null||json.length()>60000)return;
+            try{
+                JSONObject o=new JSONObject(json);
+                ExamWidgetProvider.push(MainActivity.this,o.toString());
+            }catch(Exception ignored){}
+        }
+        @JavascriptInterface public boolean appLockEnabled(){return appLock!=null&&appLock.enabled();}
+        @JavascriptInterface public boolean appLockAvailable(){return appLock!=null&&appLock.available();}
+        @JavascriptInterface public boolean setAppLock(boolean enabled){return appLock!=null&&appLock.setEnabled(enabled);}
+        @JavascriptInterface public void lockAppNow(){if(appLock!=null)runOnUiThread(()->appLock.lockNow());}
         /** 精确闹钟状态（Android 12+ 需要用户在系统设置中允许）。 */
         @JavascriptInterface public boolean exactAlarmStatus(){
             if(Build.VERSION.SDK_INT<31)return true;
@@ -743,44 +756,11 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String consumeRoute(){return pendingRoute.getAndSet("");}
         @JavascriptInterface public void shareText(final String title,final String text){
-            if(text==null||text.trim().isEmpty()||text.length()>4000)return;
-            final String subject=(title==null||title.trim().isEmpty())?"信大校园":title.substring(0,Math.min(80,title.length()));
-            runOnUiThread(()->{
-                try{
-                    Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT,subject).putExtra(Intent.EXTRA_TEXT,text);
-                    startActivity(Intent.createChooser(send,"分享通知"));
-                }catch(Exception e){Toast.makeText(MainActivity.this,"未找到可分享的应用",0).show();}
-            });
+            ShareIntents.shareText(MainActivity.this,title,text);
         }
         /** 分享 Canvas 生成的 PNG（dataUrl），写入缓存目录并通过 ShareFileProvider 授权给系统分享目标。 */
         @JavascriptInterface public boolean shareImage(final String dataUrl, final String filename, final String text){
-            if(dataUrl==null||dataUrl.length()>9000000)return false;
-            final String prefix="data:image/png;base64,";
-            if(!dataUrl.startsWith(prefix))return false;
-            try{
-                byte[] png=android.util.Base64.decode(dataUrl.substring(prefix.length()),android.util.Base64.DEFAULT);
-                if(png==null||png.length==0||png.length>6000000)return false;
-                String safe=(filename==null||filename.trim().isEmpty())?"campus-share.png":filename.replaceAll("[\\\\/:*?\"<>|\\r\\n]","_");
-                if(!safe.toLowerCase(Locale.ROOT).endsWith(".png"))safe=safe+".png";
-                java.io.File dir=new java.io.File(getCacheDir(),"share");
-                if(!dir.exists()&&!dir.mkdirs())return false;
-                java.io.File out=new java.io.File(dir,safe);
-                try(java.io.FileOutputStream fos=new java.io.FileOutputStream(out)){fos.write(png);}
-                final Uri uri=Uri.parse("content://"+ShareFileProvider.AUTHORITY+"/"+Uri.encode(safe));
-                final String shareText=(text==null||text.trim().isEmpty())?"信大校园":(text.length()>200?text.substring(0,200):text);
-                runOnUiThread(()->{
-                    try{
-                        Intent send=new Intent(Intent.ACTION_SEND).setType("image/png")
-                            .putExtra(Intent.EXTRA_STREAM,uri)
-                            .putExtra(Intent.EXTRA_TEXT,shareText)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        send.setClipData(ClipData.newRawUri("课表图片",uri));
-                        startActivity(Intent.createChooser(send,"分享图片"));
-                    }catch(Exception e){Toast.makeText(MainActivity.this,"未找到可分享的应用",0).show();}
-                });
-                return true;
-            }catch(Exception e){return false;}
+            return ShareIntents.shareImage(MainActivity.this,dataUrl,filename,text);
         }
         @JavascriptInterface public boolean openSite(String url,String title){
             try{
@@ -1089,6 +1069,7 @@ public class MainActivity extends Activity {
         container=new android.widget.FrameLayout(this);
         container.addView(web);
         setContentView(container);
+        appLock=new AppLock(this);
         Window edgeWindow=getWindow();
         if(Build.VERSION.SDK_INT>=29){
             // 关闭系统栏强制对比度遮罩，避免全面屏下浅色页面被自动加上灰底。
@@ -1191,11 +1172,14 @@ public class MainActivity extends Activity {
         startActivityForResult(save,SAVE);
     }
     @Override public void onBackPressed(){
+        if(appLock!=null&&appLock.isLocked())return;
         if(siteWeb!=null){siteBack();return;}
         if(eduWeb!=null){closeEdu(eduLoginOnly?null:"已取消教务导入");return;}
         if(web==null){finish();return;}
         web.evaluateJavascript("Boolean(window.goBack&&window.goBack())",v->{if(!"true".equals(v))moveTaskToBack(true);});
     }
+    @Override protected void onStart(){super.onStart();if(appLock!=null)appLock.onActivityStarted(firstStart);firstStart=false;}
+    @Override protected void onStop(){if(appLock!=null)appLock.onActivityStopped();super.onStop();}
     @Override protected void onPause(){if(web!=null)web.onPause();if(eduWeb!=null)eduWeb.onPause();if(siteWeb!=null)siteWeb.onPause();super.onPause();}
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();if(eduWeb!=null)eduWeb.onResume();if(siteWeb!=null)siteWeb.onResume();applyBars(barsDark,siteRoot!=null);}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();if(eduWeb!=null)eduWeb.onResume();if(siteWeb!=null)siteWeb.onResume();applyBars(barsDark,siteRoot!=null);if(appLock!=null)appLock.onActivityResumed();}
 }

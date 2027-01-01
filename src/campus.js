@@ -366,4 +366,6 @@ export const initial = () => ({
   watchCheck: false,
   eduScores: null,
   eduExams: null,
+  favoriteBuildings: [],
+  favoritePlaces: [],
 });
